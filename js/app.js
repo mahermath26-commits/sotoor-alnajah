@@ -1,5 +1,5 @@
 /* التطبيق الرئيسي: سبورة «سطور النجاح» */
-const APP_VERSION = '1.7';
+const APP_VERSION = '1.8';
 const App = (() => {
   const { el } = UI;
   const DEF = {
@@ -114,6 +114,22 @@ const App = (() => {
     A.boards.forEach(b => { if (!(b.op && b.op.kind === 'pan')) b.live.style.cursor = cur; });
     const btn = document.querySelector('[data-act=cursor]'); if (btn) btn.classList.toggle('on', cs && cs !== 'auto');
   };
+  /* رسم المؤشر داخل السبورة: للّمس وقلم الأجهزة اللوحية (لا يوجد مؤشر فيها) وأثناء التسجيل */
+  const curImgCache = {};
+  A.ptrCursor = e => {
+    const cs = st.cursorStyle; if (!cs || cs === 'auto' || !CURSORS[cs]) return null;
+    if (e && e.pointerType === 'mouse' && !(Media.isRecording && Media.isRecording())) return null;
+    const sz = e && e.pointerType === 'mouse' ? (st.cursorBig ? 48 : 32) : (st.cursorBig ? 76 : 56);
+    const col = st.color && st.color !== '#ffffff' ? st.color : '#facc15', key = cs + sz + col;
+    let c = curImgCache[key];
+    if (!c) {
+      const d = CURSORS[cs], vb = d.vb || 32, img = new Image();
+      img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${sz}" height="${sz}" viewBox="0 0 ${vb} ${vb}">${d.svg(col)}</svg>`);
+      c = curImgCache[key] = { img, sz, hx: d.hot[0] * sz / vb, hy: d.hot[1] * sz / vb };
+      img.onload = () => A.boards.forEach(b => b.renderLive());
+    }
+    return c;
+  };
   function cursorMenu() {
     const preview = kind => kind === 'auto' ? el('div', { style: { fontSize: '30px', lineHeight: '48px' } }, '✛')
       : el('div', { html: `<svg width="48" height="48" viewBox="0 0 ${CURSORS[kind].vb || 32} ${CURSORS[kind].vb || 32}">${CURSORS[kind].svg(st.color !== '#ffffff' ? st.color : '#facc15')}</svg>` });
@@ -123,7 +139,7 @@ const App = (() => {
       el('div', { class: 'menu-grid' },
         item('arrow', 'سهم', 'مؤشر سهم واضح'), item('pen', 'قلم', 'بلون القلم الحالي'), item('hand', 'يد تمسك قلمًا', 'كأن المعلم يكتب بيده'), item('auto', 'تلقائي', 'حسب الأداة المختارة')),
       el('label', { class: 'rowf', style: { marginTop: '12px' } }, el('input', { type: 'checkbox', checked: st.cursorBig || null, onchange: e => { st.cursorBig = e.target.checked; saveSt(); A.applyCursor(); } }), el('b', {}, 'مؤشر كبير'), el('span', { style: { color: '#64748b', fontSize: '13px' } }, '(أوضح عند العرض على جهاز العرض)')),
-      el('div', { class: 'notice' }, 'شكل المؤشر يظهر عند استخدام الفأرة أو لوحة اللمس على السبورة، ولا يغيّر عمل الأداة: القلم يكتب والممحاة تمسح كالمعتاد.')) });
+      el('div', { class: 'notice' }, 'يظهر المؤشر مع الفأرة على اللابتوب، وعلى الأجهزة اللوحية يظهر تحت الإصبع أو القلم أثناء الكتابة، ويظهر أيضًا في فيديو التسجيل. لا يغيّر عمل الأداة: القلم يكتب والممحاة تمسح كالمعتاد. (اختيار المؤشر يُحفظ لكل جهاز على حدة)')) });
   }
 
   /* ===== الساعة الرقمية ===== */

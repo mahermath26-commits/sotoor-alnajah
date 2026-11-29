@@ -316,6 +316,17 @@ class Board {
       c.restore();
       this.renderLive();
     }
+    // المؤشر المرسوم (يد تمسك قلمًا...) للّمس والقلم والتسجيل
+    if (this.ptr) {
+      const p = this.ptr; let a = 1;
+      if (p.fade) { a = 1 - (performance.now() - p.fade) / 700; if (a <= 0) this.ptr = null; else this.renderLive(); }
+      if (this.ptr && p.c.img.complete && p.c.img.naturalWidth) { c.save(); c.setTransform(d, 0, 0, d, 0, 0); c.globalAlpha = a; c.drawImage(p.c.img, p.x - p.c.hx, p.y - p.c.hy, p.c.sz, p.c.sz); c.restore(); }
+    }
+  }
+  trackPtr(e, pos) {
+    const c = this.app.ptrCursor ? this.app.ptrCursor(e) : null;
+    if (!c || (this.op && this.op.kind === 'gesture')) { if (this.ptr) { this.ptr = null; this.renderLive(); } return; }
+    this.ptr = { x: pos[0], y: pos[1], c, fade: 0 }; this.renderLive();
   }
 
   /* ===== التمرير والتكبير ===== */
@@ -370,7 +381,7 @@ class Board {
     L.addEventListener('pointermove', e => this.move(e));
     L.addEventListener('pointerup', e => this.up(e));
     L.addEventListener('pointercancel', e => this.up(e, true));
-    L.addEventListener('pointerleave', () => { if (this.eraserAt && !this.op) { this.eraserAt = null; this.renderLive(); } });
+    L.addEventListener('pointerleave', () => { if (this.ptr) { this.ptr.fade = performance.now(); } if (this.eraserAt && !this.op) { this.eraserAt = null; } this.renderLive(); });
     L.addEventListener('contextmenu', e => e.preventDefault());
     L.addEventListener('dblclick', e => this.dbl(e));
     L.addEventListener('wheel', e => {
@@ -390,6 +401,7 @@ class Board {
     this.app.setActive(this);
     this.live.setPointerCapture(e.pointerId);
     const pos = this.evPos(e);
+    this.trackPtr(e, pos);
     if (e.isPrimary) { // بداية لمسة جديدة: تنظيف أي مؤشرات عالقة
       this.pointers.clear();
       if (this.op && this.op.kind === 'gesture') this.op = null;
@@ -401,6 +413,7 @@ class Board {
     // إيماءة بإصبعين: تمرير وتكبير
     const touches = [...this.pointers.values()].filter(p => p.type === 'touch');
     if (touches.length === 2) {
+      this.ptr = null;
       if (this.op && this.op.kind === 'stroke' && this.op.obj.pts.length < 12) this.op = null;
       else if (this.op && this.op.kind !== 'gesture') this.finish();
       const [a, b] = touches;
@@ -439,6 +452,7 @@ class Board {
     const pos = this.evPos(e);
     const pt = this.pointers.get(e.pointerId);
     if (pt) { pt.x = pos[0]; pt.y = pos[1]; }
+    if (e.buttons || e.pointerType === 'pen' || e.pointerType === 'mouse') this.trackPtr(e, pos);
     const [wx, wy] = this.toWorld(...pos);
     if (!this.op) {
       if (this.st.tool === 'eraser') { this.eraserAt = pos; this.renderLive(); }
@@ -506,6 +520,7 @@ class Board {
   }
   up(e, cancel) {
     this.pointers.delete(e.pointerId);
+    if (this.ptr && e.pointerType !== 'mouse') { this.ptr.fade = performance.now(); this.renderLive(); }
     if (e.pointerType === 'pen') this.penDown = false;
     const op = this.op;
     if (!op) return;
