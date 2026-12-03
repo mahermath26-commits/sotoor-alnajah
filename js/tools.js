@@ -583,6 +583,112 @@ const Tools = (() => {
     UI.win('currency', 'العملات الورقية السعودية', box, { w: 760, h: 700 }); await render(); upd();
   }
 
+
+  /* ===== ساعة العقارب التعليمية ===== */
+  const HOURS_AR = ['الثانية عشرة', 'الواحدة', 'الثانية', 'الثالثة', 'الرابعة', 'الخامسة', 'السادسة', 'السابعة', 'الثامنة', 'التاسعة', 'العاشرة', 'الحادية عشرة'];
+  function timeWords(h, m) {
+    const H = n => HOURS_AR[((n % 12) + 12) % 12];
+    if (m === 0) return `الساعة ${H(h)} تمامًا`;
+    if (m === 15) return `الساعة ${H(h)} والربع`;
+    if (m === 30) return `الساعة ${H(h)} والنصف`;
+    if (m === 20) return `الساعة ${H(h)} والثلث`;
+    if (m === 40) return `الساعة ${H(h + 1)} إلا ثلثًا`;
+    if (m === 45) return `الساعة ${H(h + 1)} إلا ربعًا`;
+    if (m === 5) return `الساعة ${H(h)} وخمس دقائق`;
+    if (m === 10) return `الساعة ${H(h)} وعشر دقائق`;
+    if (m === 50) return `الساعة ${H(h + 1)} إلا عشر دقائق`;
+    if (m === 55) return `الساعة ${H(h + 1)} إلا خمس دقائق`;
+    return `الساعة ${H(h)} و${arNum(m)} ${m >= 3 && m <= 10 ? 'دقائق' : 'دقيقة'}`;
+  }
+  function clockSVG(t, sec, opt = {}) {
+    const C = 200, R = 182, hA = (t / 60) % 12 * 30, mA = (t % 60) * 6, sA = sec * 6;
+    let s = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" width="${opt.size || 400}" height="${opt.size || 400}" font-family="Tahoma" style="touch-action:none;user-select:none;display:block;margin:auto;max-width:100%;height:auto">
+      <defs><linearGradient id="ring" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1d4ed8"/><stop offset=".5" stop-color="#0ea5a4"/><stop offset="1" stop-color="#10b981"/></linearGradient>
+      <radialGradient id="face" cx=".45" cy=".4" r=".7"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#eef6ff"/></radialGradient>
+      <filter id="sh" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="4" stdDeviation="5" flood-opacity=".28"/></filter></defs>
+      <circle cx="${C}" cy="${C}" r="${R + 14}" fill="url(#ring)" filter="url(#sh)"/>
+      <circle cx="${C}" cy="${C}" r="${R}" fill="url(#face)" stroke="#f5c518" stroke-width="4"/>`;
+    for (let i = 0; i < 60; i++) {
+      const a = i * 6 * Math.PI / 180, big = i % 5 === 0, r1 = R - (big ? 22 : 11), r2 = R - 5;
+      s += `<line x1="${C + r1 * Math.sin(a)}" y1="${C - r1 * Math.cos(a)}" x2="${C + r2 * Math.sin(a)}" y2="${C - r2 * Math.cos(a)}" stroke="${big ? '#1e293b' : '#94a3b8'}" stroke-width="${big ? 4 : 1.6}" stroke-linecap="round"/>`;
+      if (opt.minutes && big) { const rr = R - 34; s += `<text x="${C + rr * Math.sin(a)}" y="${C - rr * Math.cos(a) + 5}" font-size="13" fill="#0ea5a4" text-anchor="middle">${arNum(i)}</text>`; }
+    }
+    for (let h = 1; h <= 12; h++) {
+      const a = h * 30 * Math.PI / 180, rr = R - (opt.minutes ? 58 : 46);
+      s += `<text x="${C + rr * Math.sin(a)}" y="${C - rr * Math.cos(a) + 12}" font-size="${opt.minutes ? 30 : 36}" font-weight="bold" fill="#1d4ed8" text-anchor="middle">${arNum(h)}</text>`;
+    }
+    s += `<text x="${C}" y="${C + 78}" font-size="15" fill="#94a3b8" text-anchor="middle">سطور النجاح</text>`;
+    const hand = (ang, len, back, w, col, id) => `<g transform="rotate(${ang} ${C} ${C})" ${id ? `data-hand="${id}" style="cursor:grab"` : ''}><path d="M${C - w / 2} ${C + back} L${C - w * 0.32} ${C - len + w} L${C} ${C - len} L${C + w * 0.32} ${C - len + w} L${C + w / 2} ${C + back} Z" fill="${col}" stroke="#0f172a" stroke-width="1.5" stroke-linejoin="round" filter="url(#sh)"/>${id ? `<line x1="${C}" y1="${C}" x2="${C}" y2="${C - len}" stroke="transparent" stroke-width="34"/>` : ''}</g>`;
+    s += hand(hA, 105, 22, 16, '#1d4ed8', 'h') + hand(mA, 158, 26, 11, '#10b981', 'm');
+    if (opt.showSec) s += `<g transform="rotate(${sA} ${C} ${C})"><line x1="${C}" y1="${C + 34}" x2="${C}" y2="${C - 168}" stroke="#dc2626" stroke-width="3" stroke-linecap="round"/><circle cx="${C}" cy="${C - 140}" r="6" fill="#dc2626"/></g>`;
+    s += `<circle cx="${C}" cy="${C}" r="13" fill="#f5c518" stroke="#0f172a" stroke-width="2"/><circle cx="${C}" cy="${C}" r="4" fill="#0f172a"/></svg>`;
+    return s;
+  }
+  function analogClock() {
+    let t = 3 * 60 + 15, hourFree = 3, sec = 0, live = null;
+    const st = { geared: true, snap: 1, showDigital: true, showWords: true, minutes: false };
+    const face = el('div', { style: { touchAction: 'none' } });
+    const dig = el('div', { style: { textAlign: 'center', fontSize: '46px', fontWeight: '800', color: '#1d4ed8', fontFamily: 'Segoe UI,Tahoma', direction: 'ltr', lineHeight: '1.1' } });
+    const words = el('div', { style: { textAlign: 'center', fontSize: '24px', fontWeight: '700', color: '#0f766e', minHeight: '32px' } });
+    const H = () => st.geared ? Math.floor(t / 60) % 12 : hourFree;
+    const M = () => Math.round(t % 60) % 60;
+    function draw() {
+      const tt = st.geared ? t : hourFree * 60 + (t % 60) * 0 + 0;
+      face.innerHTML = clockSVG(st.geared ? t : hourFree * 60 + 0, sec, { showSec: !!live, minutes: st.minutes })
+        .replace(/rotate\(([\d.]+) 200 200\)" data-hand="m"/, `rotate(${(t % 60) * 6} 200 200)" data-hand="m"`);
+      const h = H() || 12, m = M();
+      dig.textContent = arNum(`${h}:${String(m).padStart(2, '0')}`); dig.style.visibility = st.showDigital ? 'visible' : 'hidden';
+      words.textContent = st.showWords ? timeWords(H(), m) : ''; 
+    }
+    // السحب بالمؤشر أو القلم أو الإصبع
+    let drag = null;
+    const angleOf = e => { const svg = face.querySelector('svg'), r = svg.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * 400 - 200, y = (e.clientY - r.top) / r.height * 400 - 200; return { a: (Math.atan2(x, -y) * 180 / Math.PI + 360) % 360, d: Math.hypot(x, y) }; };
+    face.addEventListener('pointerdown', e => {
+      const g = e.target.closest('[data-hand]'); const { a, d } = angleOf(e);
+      if (d > 215) return;
+      let which = g ? g.dataset.hand : null;
+      if (!which) { // أقرب عقرب لزاوية الضغط
+        const ma = (t % 60) * 6, ha = st.geared ? (t / 60 % 12) * 30 : hourFree * 30;
+        const diff = x => Math.abs(((a - x) + 540) % 360 - 180);
+        which = d < 115 && diff(ha) < diff(ma) + 25 ? 'h' : 'm';
+      }
+      stopLive(); drag = { which, lastA: a }; face.setPointerCapture(e.pointerId); e.preventDefault(); move(e);
+    });
+    const move = e => {
+      if (!drag) return; const { a } = angleOf(e);
+      if (drag.which === 'm') {
+        let m = a / 6; if (st.snap > 1) m = Math.round(m / st.snap) * st.snap; else m = Math.round(m);
+        m %= 60; let delta = m - (t % 60); if (delta > 30) delta -= 60; if (delta < -30) delta += 60;
+        t = st.geared ? (t + delta + 720) % 720 : Math.floor(t / 60) * 60 + m;
+      } else {
+        if (st.geared) { const tot = a / 30 * 60; let mm = Math.round(tot % 60); if (st.snap > 1) mm = Math.round(mm / st.snap) * st.snap; t = (Math.floor(a / 30) * 60 + mm) % 720; }
+        else hourFree = Math.round(a / 30) % 12;
+      }
+      draw();
+    };
+    face.addEventListener('pointermove', move);
+    face.addEventListener('pointerup', () => drag = null); face.addEventListener('pointercancel', () => drag = null);
+    const setNow = () => { const d = new Date(); t = (d.getHours() % 12) * 60 + d.getMinutes(); hourFree = d.getHours() % 12; sec = d.getSeconds(); draw(); };
+    const stopLive = () => { if (live) { clearInterval(live); live = null; liveBtn.textContent = '▶ تشغيل الساعة'; draw(); } };
+    const liveBtn = el('button', { class: 'btn sec', onclick: () => { if (live) return stopLive(); st.geared = true; gear.checked = true; setNow(); live = setInterval(setNow, 1000); liveBtn.textContent = '⏸ إيقاف'; } }, '▶ تشغيل الساعة');
+    const chk = (k, label, fn) => { const i = el('input', { type: 'checkbox', checked: st[k] || null, onchange: e => { st[k] = e.target.checked; fn && fn(); draw(); } }); return [i, el('label', { class: 'rowf', style: { margin: '2px 6px' } }, i, label)]; };
+    const [gear, gearL] = chk('geared', 'العقربان مترابطان (حركة حقيقية)', () => { hourFree = Math.floor(t / 60) % 12; });
+    const [, digL] = chk('showDigital', 'إظهار الوقت بالأرقام');
+    const [, wordsL] = chk('showWords', 'إظهار الوقت بالكلمات');
+    const [, minL] = chk('minutes', 'إظهار أرقام الدقائق (٥، ١٠، ...)');
+    const snapSel = el('select', { onchange: e => { st.snap = +e.target.value; } }, el('option', { value: 1 }, 'كل دقيقة'), el('option', { value: 5 }, 'كل ٥ دقائق'), el('option', { value: 15 }, 'كل ربع ساعة'));
+    const box = el('div', {},
+      el('div', { class: 'notice', style: { marginBottom: '6px' } }, 'اسحب العقرب الأخضر الطويل (الدقائق) أو الأزرق القصير (الساعات) بالفأرة أو القلم أو الإصبع.'),
+      face, dig, words,
+      el('div', { class: 'rowf', style: { justifyContent: 'center' } },
+        el('button', { class: 'btn', onclick: () => { stopLive(); setNow(); } }, 'الوقت الحالي'), liveBtn,
+        el('button', { class: 'btn y', onclick: () => { stopLive(); const steps = st.snap > 1 ? st.snap : 5; t = Math.floor(Math.random() * 12) * 60 + Math.floor(Math.random() * (60 / steps)) * steps; hourFree = Math.floor(t / 60); draw(); } }, '🎲 وقت عشوائي (سؤال)'),
+        el('button', { class: 'btn sec', onclick: async () => { const img = await UI.svgToImg(clockSVG(st.geared ? t : hourFree * 60, sec, { minutes: st.minutes, size: 800 }).replace(/rotate\(([\d.]+) 200 200\)" data-hand="m"/, `rotate(${(t % 60) * 6} 200 200)" data-hand="m"`)); const cv = document.createElement('canvas'); cv.width = 800; cv.height = 800; cv.getContext('2d').drawImage(img, 0, 0, 800, 800); App.active.addImage(await UI.canvasBlob(cv), { w: 360 }); } }, 'إدراج الساعة في السبورة')),
+      el('div', { class: 'rowf', style: { justifyContent: 'center', flexWrap: 'wrap' } }, gearL, digL, wordsL, minL, el('span', {}, 'تحريك الدقائق:'), snapSel));
+    UI.win('aclock', 'ساعة العقارب', box, { w: 560, h: 820, onClose: () => stopLive() });
+    draw();
+  }
+
   /* ===== الأدوات الهندسية (مسطرة، منقلة، مثلث) ===== */
   const PXCM = 37.8;
   const instr = {
@@ -671,5 +777,5 @@ const Tools = (() => {
       el('button', { onclick: () => { s.remove(); hint.remove(); window.removeEventListener('pointermove', mv); } }, 'إغلاق'));
     document.body.append(hint); draw();
   }
-  return { capitals, currency, CAPITALS, PG_HUNDRED, PG_SQ, areaLaws, maps, timer, picker, grapher, numberBoards, numberLine, instr, curtain, spotlight, AREA };
+  return { analogClock, timeWords, capitals, currency, CAPITALS, PG_HUNDRED, PG_SQ, areaLaws, maps, timer, picker, grapher, numberBoards, numberLine, instr, curtain, spotlight, AREA };
 })();

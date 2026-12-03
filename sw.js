@@ -1,5 +1,5 @@
 /* عامل الخدمة: تخزين التطبيق كاملًا للعمل بدون إنترنت */
-const VERSION = 'sotoor-v1-f1e76937';
+const VERSION = 'sotoor-v1-f72a3d68';
 const FILES = [
 "./",
 "css/app.css",

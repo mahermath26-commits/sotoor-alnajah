@@ -1,5 +1,5 @@
 /* التطبيق الرئيسي: سبورة «سطور النجاح» */
-const APP_VERSION = '1.9';
+const APP_VERSION = '2.0';
 const App = (() => {
   const { el } = UI;
   const DEF = {
@@ -354,6 +354,7 @@ const App = (() => {
         mi('map', 'عواصم دول العالم', arNum('195 دولة مع اختبار'), go(() => Tools.capitals())),
         mi('map', 'الخرائط', 'دول العالم والمملكة', go(() => Tools.maps())),
         mi('image', 'العملات الورقية السعودية', 'للعدّ ومسائل النقود', go(() => Tools.currency())),
+        mi('timer', 'ساعة العقارب', 'حرّك العقارب لتعليم الوقت', go(() => Tools.analogClock())),
         mi('timer', 'المؤقت', 'عد تنازلي وساعة إيقاف', go(() => Tools.timer())),
         mi('dice', 'الاختيار العشوائي', 'طالب، مجموعات، نرد', go(() => Tools.picker())),
         mi('curtain', 'الستارة', 'إخفاء جزء من السبورة', go(() => Tools.curtain())),
