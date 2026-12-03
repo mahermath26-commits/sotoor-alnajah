@@ -1,11 +1,11 @@
 /* التطبيق الرئيسي: سبورة «سطور النجاح» */
-const APP_VERSION = '1.8';
+const APP_VERSION = '1.9';
 const App = (() => {
   const { el } = UI;
   const DEF = {
     tool: 'pen', pen: 'pen', color: '#111827', width: 3, penWidths: { pen: 3, marker: 9, highlighter: 24, brush: 7, chalk: 7, dashed: 3, smart: 3 },
     fill: false, fillAlpha: 0.25, fillColor: null, dash: false, shape: 'rect', shapeN: 4, eraserMode: 'partial', eraserSize: 34, eraseNotes: true,
-    fontSize: 30, bold: false, arDigits: true, cursorStyle: 'auto', cursorBig: false, showClock: true, clock24: false, noteColor: '#fffbea', fingerScroll: false, snapAngles: true, attachToNotes: true, split: false, splitRatio: 0.5, splitDir: 'v'
+    fontSize: 30, bold: false, arDigits: true, cursorStyle: 'auto', cursorBig: false, keepHand: true, dblTapToggle: true, showClock: true, clock24: false, noteColor: '#fffbea', fingerScroll: false, snapAngles: true, attachToNotes: true, split: false, splitRatio: 0.5, splitDir: 'v'
   };
   let st;
   try { st = { ...DEF, ...JSON.parse(localStorage.getItem('sotoor-settings') || '{}') }; } catch { st = { ...DEF }; }
@@ -34,6 +34,7 @@ const App = (() => {
     UI.loadImg('icons/mark.png').then(i => A.logoImg = i).catch(() => { });
     restoreSession().finally(() => {
       const sp = document.getElementById('splash'); sp.style.opacity = 0; setTimeout(() => sp.remove(), 400);
+      A.applyCursor();
       if (!localStorage.getItem('sotoor-welcomed')) { localStorage.setItem('sotoor-welcomed', 1); help(); }
     });
     if (st.bgDefault) { A.boards.forEach(b => { b.bg = st.bgDefault; b.pattern = st.patDefault || 'none'; b.render(); }); }
@@ -112,6 +113,15 @@ const App = (() => {
     const auto = k === 'hand' ? 'grab' : k === 'select' ? 'default' : k === 'text' ? 'text' : 'crosshair';
     const cur = cs && cs !== 'auto' && CURSORS[cs] ? cursorCSS(cs, st.cursorBig) : auto;
     A.boards.forEach(b => { if (!(b.op && b.op.kind === 'pan')) b.live.style.cursor = cur; });
+    // اليد ظاهرة دائمًا على الأجهزة اللوحية (حتى قبل الكتابة)
+    const touchDev = matchMedia('(any-pointer: coarse)').matches || navigator.maxTouchPoints > 0;
+    A.boards.forEach(b => {
+      if (!cs || cs === 'auto' || st.keepHand === false) { if (b.ptr && b.ptr.touch !== false && !(Media.isRecording && Media.isRecording())) { b.ptr = null; b.renderLive(); } return; }
+      const c = A.ptrCursor && A.ptrCursor({ pointerType: 'touch' });
+      if (!c) return;
+      if (b.ptr) { if (b.ptr.touch) { b.ptr.c = c; b.ptr.fade = 0; } b.renderLive(); }
+      else if (touchDev && b.W) { b.ptr = { x: b.W * 0.55, y: b.H * 0.45, c, fade: 0, touch: true }; b.renderLive(); }
+    });
     const btn = document.querySelector('[data-act=cursor]'); if (btn) btn.classList.toggle('on', cs && cs !== 'auto');
   };
   /* رسم المؤشر داخل السبورة: للّمس وقلم الأجهزة اللوحية (لا يوجد مؤشر فيها) وأثناء التسجيل */
@@ -138,7 +148,8 @@ const App = (() => {
     const m = UI.modal({ title: 'شكل المؤشر', body: el('div', {},
       el('div', { class: 'menu-grid' },
         item('arrow', 'سهم', 'مؤشر سهم واضح'), item('pen', 'قلم', 'بلون القلم الحالي'), item('hand', 'يد تمسك قلمًا', 'كأن المعلم يكتب بيده'), item('auto', 'تلقائي', 'حسب الأداة المختارة')),
-      el('label', { class: 'rowf', style: { marginTop: '12px' } }, el('input', { type: 'checkbox', checked: st.cursorBig || null, onchange: e => { st.cursorBig = e.target.checked; saveSt(); A.applyCursor(); } }), el('b', {}, 'مؤشر كبير'), el('span', { style: { color: '#64748b', fontSize: '13px' } }, '(أوضح عند العرض على جهاز العرض)')),
+      el('label', { class: 'rowf', style: { marginTop: '12px' } }, el('input', { type: 'checkbox', checked: st.keepHand !== false || null, onchange: e => { st.keepHand = e.target.checked; saveSt(); A.applyCursor(); } }), el('b', {}, 'إبقاء المؤشر ظاهرًا دائمًا على السبورة'), el('span', { style: { color: '#64748b', fontSize: '13px' } }, '(في الأجهزة اللوحية: تبقى اليد ظاهرة وتتحرك مع الكتابة)')),
+      el('label', { class: 'rowf', style: { marginTop: '6px' } }, el('input', { type: 'checkbox', checked: st.cursorBig || null, onchange: e => { st.cursorBig = e.target.checked; saveSt(); A.applyCursor(); } }), el('b', {}, 'مؤشر كبير'), el('span', { style: { color: '#64748b', fontSize: '13px' } }, '(أوضح عند العرض على جهاز العرض)')),
       el('div', { class: 'notice' }, 'يظهر المؤشر مع الفأرة على اللابتوب، وعلى الأجهزة اللوحية يظهر تحت الإصبع أو القلم أثناء الكتابة، ويظهر أيضًا في فيديو التسجيل. لا يغيّر عمل الأداة: القلم يكتب والممحاة تمسح كالمعتاد. (اختيار المؤشر يُحفظ لكل جهاز على حدة)')) });
   }
 
@@ -340,7 +351,9 @@ const App = (() => {
         mi('image', 'رسومات الأحياء', 'خلايا و DNA', go(() => Science.stamps())),
         mi('paw', 'الحيوانات وصغارها وأصواتها', 'صور وأصوات', go(() => Media.animalsTool()))),
       ...sec('أدوات عامة',
+        mi('map', 'عواصم دول العالم', arNum('195 دولة مع اختبار'), go(() => Tools.capitals())),
         mi('map', 'الخرائط', 'دول العالم والمملكة', go(() => Tools.maps())),
+        mi('image', 'العملات الورقية السعودية', 'للعدّ ومسائل النقود', go(() => Tools.currency())),
         mi('timer', 'المؤقت', 'عد تنازلي وساعة إيقاف', go(() => Tools.timer())),
         mi('dice', 'الاختيار العشوائي', 'طالب، مجموعات، نرد', go(() => Tools.picker())),
         mi('curtain', 'الستارة', 'إخفاء جزء من السبورة', go(() => Tools.curtain())),
@@ -564,8 +577,8 @@ const App = (() => {
       if (k === ' ') { A.spaceDown = true; B.live.style.cursor = 'grab'; e.preventDefault(); return; }
       if (k === 'delete' || k === 'backspace') { B.deleteSel(); return; }
       if (k === 'escape') { B.sel.clear(); B.render(); A.updateSelBar(); hideSub(); A.regionMode = false; document.getElementById('regionHint')?.remove(); return; }
-      if (k === 'pagedown' || k === 'arrowdown') { B.scrollBy(k === 'pagedown' ? 0.85 : 0.15); e.preventDefault(); return; }
-      if (k === 'pageup' || k === 'arrowup') { B.scrollBy(k === 'pageup' ? -0.85 : -0.15); e.preventDefault(); return; }
+      if (k === 'pagedown' || k === 'pageup') { if (B.pages().length) B.gotoPage(B.currentPage() + (k === 'pagedown' ? 1 : -1)); else B.scrollBy(k === 'pagedown' ? 0.85 : -0.85); e.preventDefault(); return; }
+      if (k === 'arrowdown' || k === 'arrowup') { B.scrollBy(k === 'arrowdown' ? 0.15 : -0.15); e.preventDefault(); return; }
       const map = { v: 'select', h: 'hand', p: 'pen', e: 'eraser', s: 'shape', t: 'text', n: 'note', l: 'laser' };
       if (map[k]) railClick(map[k]);
     });
@@ -584,6 +597,7 @@ const App = (() => {
     const chk = (k, label, help) => el('label', { class: 'rowf', style: { alignItems: 'flex-start' } }, el('input', { type: 'checkbox', checked: st[k] || null, onchange: e => { st[k] = e.target.checked; saveSt(); A.refreshClock && A.refreshClock(); } }), el('div', {}, el('b', {}, label), help ? el('div', { style: { fontSize: '12.5px', color: '#64748b' } }, help) : null));
     UI.modal({ title: 'الإعدادات — الإصدار ' + arNum(APP_VERSION), body: el('div', {},
       el('label', { class: 'rowf', style: { alignItems: 'flex-start' } }, el('input', { type: 'checkbox', checked: st.arDigits !== false || null, onchange: e => { st.arDigits = e.target.checked; AR_DIGITS = st.arDigits; saveSt(); A.boards.forEach(b => b.render()); UI.toast('تم — أعد فتح الأدوات المفتوحة ليظهر التغيير فيها'); } }), el('div', {}, el('b', {}, 'الأرقام العربية (١٢٣)'), el('div', { style: { fontSize: '12.5px', color: '#64748b' } }, 'الأرقام في المحاور وخط الأعداد والحاسبة واللوحات تظهر بالأرقام العربية. أزل العلامة لاستخدام 123.'))),
+      el('label', { class: 'rowf', style: { alignItems: 'flex-start' } }, el('input', { type: 'checkbox', checked: st.dblTapToggle !== false || null, onchange: e => { st.dblTapToggle = e.target.checked; saveSt(); } }), el('div', {}, el('b', {}, 'النقر مرتين يبدّل بين القلم ويد التحريك'), el('div', { style: { fontSize: '12.5px', color: '#64748b' } }, 'انقر نقرتين سريعتين على السبورة للانتقال من القلم إلى التحريك والعكس.'))),
       chk('showClock', 'إظهار الساعة الرقمية', 'ساعة بالوقت الفعلي أسفل يسار الشاشة. اضغط عليها للتبديل بين نظام 12 و 24 ساعة.'),
       chk('fingerScroll', 'الإصبع للتمرير والقلم للكتابة', 'مناسب للأجهزة اللوحية مع قلم: الإصبع يحرّك السبورة لأعلى وأسفل، والقلم يكتب فقط. (بدونها: التمرير بإصبعين أو بأداة «تحريك» أو بشريط التمرير الجانبي)'),
       chk('attachToNotes', 'الكتابة داخل الملاحظات تتحرك معها', 'عند الكتابة فوق ورقة ملاحظة تصبح الكتابة جزءًا منها'),
@@ -658,6 +672,8 @@ const App = (() => {
       <tr><td>أقسم السبورة</td><td>زر «تقسيم» في الأعلى، واسحب الفاصل لتغيير نسبة كل جزء.</td></tr>
       <tr><td>أفتح PDF أو صورة أو عرض PowerPoint</td><td>زر «فتح ملف» أو اسحب الملف إلى السبورة. يُحفظ في «المكتبة» لتعود إليه في أي وقت.</td></tr>
       <tr><td>أحفظ عملي</td><td>زر «حفظ» في الأعلى (أو <span class="ltr">Ctrl+S</span>). لا يُحفظ شيء تلقائيًا؛ وتظهر نقطة صفراء على زر «حفظ» عند وجود تعديلات غير محفوظة، ويسألك التطبيق قبل الإغلاق.</td></tr>
+      <tr><td>أبدّل بين القلم والتحريك</td><td>انقر نقرتين سريعتين على السبورة.</td></tr>
+      <tr><td>أتنقّل بين صفحات ملف PDF</td><td>أزرار الصفحة أسفل السبورة (صفحة ٣ / ١٠)، واضغط الرقم لعرض كل الصفحات، أو مفتاحا PageUp / PageDown.</td></tr>
       <tr><td>ألغي التثبيت</td><td>الإعدادات ← «طريقة إلغاء التثبيت».</td></tr>
       <tr><td>أصدّر أو أشارك</td><td>زر «تصدير» أو «مشاركة»: PDF أو صورة، ومشاركة مباشرة لواتساب وغيره.</td></tr>
       <tr><td>أسجّل الشرح</td><td>زر «تسجيل»: صورة السبورة (أو الشاشة كاملة) مع صوتك، ويمكن إظهار الكاميرا.</td></tr>

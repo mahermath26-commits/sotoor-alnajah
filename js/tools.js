@@ -477,6 +477,112 @@ const Tools = (() => {
     App.insertSVG(s + '</svg>', 420);
   }
 
+
+  /* ===== عواصم دول العالم ===== */
+  const CONT = { as: 'آسيا', af: 'أفريقيا', eu: 'أوروبا', na: 'أمريكا الشمالية', sa: 'أمريكا الجنوبية', oc: 'أوقيانوسيا' };
+  const ARAB_SET = new Set('السعودية الإمارات الكويت قطر البحرين عُمان اليمن العراق سوريا الأردن لبنان فلسطين مصر السودان ليبيا تونس الجزائر المغرب موريتانيا الصومال جيبوتي جزر_القمر'.split(' ').map(x => x.replace('_', ' ')));
+  const CAPS = `as|السعودية|الرياض;as|الإمارات|أبوظبي;as|الكويت|مدينة الكويت;as|قطر|الدوحة;as|البحرين|المنامة;as|عُمان|مسقط;as|اليمن|صنعاء;as|العراق|بغداد;as|سوريا|دمشق;as|الأردن|عمّان;as|لبنان|بيروت;as|فلسطين|القدس;as|تركيا|أنقرة;as|إيران|طهران;as|أفغانستان|كابل;as|باكستان|إسلام آباد;as|الهند|نيودلهي;as|بنغلاديش|دكا;as|سريلانكا|كولومبو;as|نيبال|كاتماندو;as|بوتان|تيمفو;as|جزر المالديف|ماليه;as|الصين|بكين;as|اليابان|طوكيو;as|كوريا الجنوبية|سول;as|كوريا الشمالية|بيونغ يانغ;as|منغوليا|أولان باتور;as|كازاخستان|أستانا;as|أوزبكستان|طشقند;as|تركمانستان|عشق آباد;as|قيرغيزستان|بيشكك;as|طاجيكستان|دوشنبه;as|أذربيجان|باكو;as|أرمينيا|يريفان;as|جورجيا|تبليسي;as|ميانمار|نايبيداو;as|تايلاند|بانكوك;as|لاوس|فيينتيان;as|كمبوديا|بنوم بنه;as|فيتنام|هانوي;as|ماليزيا|كوالالمبور;as|سنغافورة|سنغافورة;as|إندونيسيا|جاكرتا;as|بروناي|بندر سري بكاوان;as|الفلبين|مانيلا;as|تيمور الشرقية|ديلي;as|قبرص|نيقوسيا;` +
+    `af|مصر|القاهرة;af|السودان|الخرطوم;af|جنوب السودان|جوبا;af|ليبيا|طرابلس;af|تونس|تونس;af|الجزائر|الجزائر;af|المغرب|الرباط;af|موريتانيا|نواكشوط;af|الصومال|مقديشو;af|جيبوتي|جيبوتي;af|جزر القمر|موروني;af|إثيوبيا|أديس أبابا;af|إريتريا|أسمرة;af|كينيا|نيروبي;af|أوغندا|كمبالا;af|تنزانيا|دودوما;af|رواندا|كيغالي;af|بوروندي|جيتيغا;af|الكونغو الديمقراطية|كينشاسا;af|الكونغو|برازافيل;af|الغابون|ليبرفيل;af|غينيا الاستوائية|مالابو;af|الكاميرون|ياوندي;af|تشاد|نجامينا;af|النيجر|نيامي;af|نيجيريا|أبوجا;af|بنين|بورتو نوفو;af|توغو|لومي;af|غانا|أكرا;af|ساحل العاج|ياموسوكرو;af|بوركينا فاسو|واغادوغو;af|مالي|باماكو;af|السنغال|داكار;af|غامبيا|بانجول;af|غينيا بيساو|بيساو;af|غينيا|كوناكري;af|سيراليون|فريتاون;af|ليبيريا|مونروفيا;af|الرأس الأخضر|برايا;af|أفريقيا الوسطى|بانغي;af|أنغولا|لواندا;af|زامبيا|لوساكا;af|ملاوي|ليلونغوي;af|موزمبيق|مابوتو;af|زيمبابوي|هراري;af|بوتسوانا|غابورون;af|ناميبيا|ويندهوك;af|جنوب أفريقيا|بريتوريا;af|ليسوتو|ماسيرو;af|إسواتيني|مباباني;af|مدغشقر|أنتاناناريفو;af|موريشيوس|بورت لويس;af|سيشل|فيكتوريا;af|ساو تومي وبرينسيب|ساو تومي;` +
+    `eu|المملكة المتحدة|لندن;eu|أيرلندا|دبلن;eu|فرنسا|باريس;eu|إسبانيا|مدريد;eu|البرتغال|لشبونة;eu|إيطاليا|روما;eu|ألمانيا|برلين;eu|هولندا|أمستردام;eu|بلجيكا|بروكسل;eu|لوكسمبورغ|لوكسمبورغ;eu|سويسرا|برن;eu|النمسا|فيينا;eu|الدنمارك|كوبنهاغن;eu|النرويج|أوسلو;eu|السويد|ستوكهولم;eu|فنلندا|هلسنكي;eu|آيسلندا|ريكيافيك;eu|بولندا|وارسو;eu|التشيك|براغ;eu|سلوفاكيا|براتيسلافا;eu|المجر|بودابست;eu|رومانيا|بوخارست;eu|بلغاريا|صوفيا;eu|اليونان|أثينا;eu|ألبانيا|تيرانا;eu|صربيا|بلغراد;eu|كرواتيا|زغرب;eu|سلوفينيا|ليوبليانا;eu|البوسنة والهرسك|سراييفو;eu|الجبل الأسود|بودغوريتسا;eu|مقدونيا الشمالية|سكوبيه;eu|كوسوفو|بريشتينا;eu|روسيا|موسكو;eu|أوكرانيا|كييف;eu|بيلاروسيا|مينسك;eu|مولدوفا|كيشيناو;eu|ليتوانيا|فيلنيوس;eu|لاتفيا|ريغا;eu|إستونيا|تالين;eu|مالطا|فاليتا;eu|موناكو|موناكو;eu|أندورا|أندورا لا فيلا;eu|سان مارينو|سان مارينو;eu|ليختنشتاين|فادوتس;eu|الفاتيكان|الفاتيكان;` +
+    `na|الولايات المتحدة|واشنطن;na|كندا|أوتاوا;na|المكسيك|مكسيكو سيتي;na|غواتيمالا|غواتيمالا سيتي;na|بليز|بلموبان;na|هندوراس|تيغوسيغالبا;na|السلفادور|سان سلفادور;na|نيكاراغوا|ماناغوا;na|كوستاريكا|سان خوسيه;na|بنما|بنما سيتي;na|كوبا|هافانا;na|جامايكا|كينغستون;na|هايتي|بورت أو برنس;na|جمهورية الدومينيكان|سانتو دومينغو;na|جزر البهاما|ناسو;na|ترينيداد وتوباغو|بورت أوف سبين;na|باربادوس|بريدج تاون;na|دومينيكا|روزو;na|غرينادا|سانت جورجز;na|سانت لوسيا|كاستريس;na|سانت فينسنت والغرينادين|كينغستاون;na|سانت كيتس ونيفيس|باستير;na|أنتيغوا وباربودا|سانت جونز;` +
+    `sa|البرازيل|برازيليا;sa|الأرجنتين|بوينس آيرس;sa|تشيلي|سانتياغو;sa|بيرو|ليما;sa|كولومبيا|بوغوتا;sa|فنزويلا|كاراكاس;sa|الإكوادور|كيتو;sa|بوليفيا|سوكري (ومقر الحكومة لاباز);sa|باراغواي|أسونسيون;sa|الأوروغواي|مونتيفيديو;sa|غيانا|جورجتاون;sa|سورينام|باراماريبو;` +
+    `oc|أستراليا|كانبرا;oc|نيوزيلندا|ولنغتون;oc|بابوا غينيا الجديدة|بورت مورسبي;oc|فيجي|سوفا;oc|جزر سليمان|هونيارا;oc|فانواتو|بورت فيلا;oc|ساموا|أبيا;oc|تونغا|نوكوالوفا;oc|كيريباتي|تاراوا;oc|توفالو|فونافوتي;oc|ناورو|يارين;oc|بالاو|نجيرولمود;oc|جزر مارشال|ماجورو;oc|ميكرونيزيا|باليكير`;
+  const CAPITALS = CAPS.split(';').map(r => { const [c, n, k] = r.split('|'); return { c, n, k }; });
+  function capitals() {
+    const box = el('div'), tabs = el('div', { class: 'tabs' }), q = el('input', { placeholder: 'ابحث عن دولة أو عاصمة...', style: { flex: '1', minWidth: '180px' } });
+    const list = el('div'), count = el('span', { style: { color: '#64748b', fontSize: '13px' } });
+    let cur = 'all';
+    const filt = () => CAPITALS.filter(x => (cur === 'all' || (cur === 'arab' ? ARAB_SET.has(x.n) : x.c === cur)) && (!q.value.trim() || x.n.includes(q.value.trim()) || x.k.includes(q.value.trim())));
+    const render = () => {
+      const rows = filt(); count.textContent = arNum(`${rows.length} دولة`);
+      tabs.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.k === cur));
+      const t = el('table', { class: 'lawt' }); t.innerHTML = '<tr><th>#</th><th>الدولة</th><th>العاصمة</th><th>القارة</th><th></th></tr>';
+      rows.forEach((x, i) => { const tr = el('tr', {}, el('td', {}, arNum(i + 1)), el('td', {}, el('b', {}, x.n)), el('td', {}, x.k), el('td', {}, CONT[x.c]),
+        el('td', {}, el('button', { class: 'btn sec', style: { padding: '4px 10px' }, onclick: () => capCard(x) }, 'إدراج'))); t.append(tr); });
+      list.innerHTML = ''; list.append(t);
+    };
+    [['all', 'كل الدول'], ['arab', 'الدول العربية'], ...Object.entries(CONT)].forEach(([k, n]) => tabs.append(el('button', { 'data-k': k, onclick: () => { cur = k; render(); } }, n)));
+    q.oninput = render;
+    // اختبر نفسك
+    const quiz = el('div', { class: 'picked', style: { fontSize: '24px' } }, 'اضغط «سؤال جديد»');
+    let qa = null;
+    const newQ = () => { const r = filt(); if (!r.length) return; qa = r[Math.floor(Math.random() * r.length)]; quiz.innerHTML = `ما عاصمة <b style="color:#2563eb">${qa.n}</b>؟`; };
+    box.append(tabs, el('div', { class: 'rowf' }, q, count,
+      el('button', { class: 'btn y', onclick: () => App.insertHTMLCard(arNum(`عواصم ${cur === 'all' ? 'دول العالم' : cur === 'arab' ? 'الدول العربية' : 'دول ' + CONT[cur]}`), (() => { const t = el('table'); t.innerHTML = '<tr><th>الدولة</th><th>العاصمة</th></tr>' + filt().map(x => `<tr><td>${x.n}</td><td>${x.k}</td></tr>`).join(''); return t.outerHTML; })()) }, 'إدراج الجدول في السبورة')),
+      el('div', { class: 'section-t' }, 'اختبر طلابك'), quiz,
+      el('div', { class: 'rowf', style: { justifyContent: 'center' } }, el('button', { class: 'btn', onclick: newQ }, 'سؤال جديد'),
+        el('button', { class: 'btn sec', onclick: () => { if (qa) quiz.innerHTML = `عاصمة <b>${qa.n}</b> هي <b style="color:#16a34a">${qa.k}</b>`; } }, 'إظهار الإجابة'),
+        el('button', { class: 'btn sec', onclick: () => qa && App.insertFormula('ما عاصمة ' + qa.n + '؟', '…………') }, 'إدراج السؤال في السبورة')),
+      el('div', { class: 'section-t' }, 'قائمة الدول وعواصمها'), list);
+    UI.win('capitals', 'عواصم دول العالم', box, { w: 720, h: 700 }); render();
+  }
+  async function capCard(x) {
+    const W = 620, H = 220;
+    const s = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" font-family="Tahoma"><rect x="3" y="3" width="${W - 6}" height="${H - 6}" rx="18" fill="#fff" stroke="#2563eb" stroke-width="4"/>
+      <rect x="3" y="3" width="${W - 6}" height="64" rx="18" fill="#2563eb"/><text x="${W / 2}" y="46" font-size="32" font-weight="bold" fill="#fff" text-anchor="middle">${x.n}</text>
+      <text x="${W / 2}" y="130" font-size="22" fill="#64748b" text-anchor="middle">العاصمة</text><text x="${W / 2}" y="176" font-size="40" font-weight="bold" fill="#16a34a" text-anchor="middle">${x.k}</text>
+      <text x="${W - 22}" y="${H - 16}" font-size="16" fill="#94a3b8" text-anchor="end">${CONT[x.c]}</text></svg>`;
+    App.insertSVG(s, 420);
+  }
+
+  /* ===== العملات الورقية السعودية (رسوم تعليمية + صور يضيفها المعلم) ===== */
+  const NOTES = [[1, '#2f8f83'], [5, '#7b4fa0'], [10, '#8a5a3c'], [50, '#4f7a3a'], [100, '#b23a48'], [200, '#b8742a'], [500, '#2f5fa8']];
+  const WORDS = { 1: 'ريال واحد', 5: 'خمسة ريالات', 10: 'عشرة ريالات', 50: 'خمسون ريالًا', 100: 'مائة ريال', 200: 'مائتا ريال', 500: 'خمسمائة ريال' };
+  function noteSVG(v, col) {
+    const W = 360, H = 170;
+    let s = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" font-family="Tahoma">
+      <defs><linearGradient id="g${v}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${col}" stop-opacity=".95"/><stop offset="1" stop-color="${col}" stop-opacity=".7"/></linearGradient>
+      <pattern id="p${v}" width="16" height="16" patternUnits="userSpaceOnUse"><circle cx="8" cy="8" r="5.5" fill="none" stroke="#fff" stroke-opacity=".18" stroke-width="1.2"/></pattern></defs>
+      <rect x="2" y="2" width="${W - 4}" height="${H - 4}" rx="10" fill="url(#g${v})" stroke="#1e293b" stroke-width="2"/>
+      <rect x="2" y="2" width="${W - 4}" height="${H - 4}" rx="10" fill="url(#p${v})"/>
+      <rect x="14" y="14" width="${W - 28}" height="${H - 28}" rx="6" fill="none" stroke="#fff" stroke-opacity=".7" stroke-width="2" stroke-dasharray="6 4"/>
+      <circle cx="96" cy="85" r="46" fill="#fff" fill-opacity=".88"/><text x="96" y="104" font-size="${v >= 100 ? 40 : 50}" font-weight="bold" fill="${col}" text-anchor="middle">${arNum(v)}</text>
+      <text x="${W - 30}" y="52" font-size="22" font-weight="bold" fill="#fff" text-anchor="end">ريال سعودي</text>
+      <text x="${W - 30}" y="88" font-size="19" fill="#fff" text-anchor="end">${WORDS[v]}</text>
+      <text x="${W - 30}" y="140" font-size="44" font-weight="bold" fill="#fff" text-anchor="end">${arNum(v)}</text>
+      <text x="40" y="154" font-size="12" fill="#fff" fill-opacity=".85">نموذج تعليمي</text></svg>`;
+    return s;
+  }
+  async function noteBlob(v, col) {
+    const ph = await DB.get('media', 'note:' + v);
+    if (ph) return ph;
+    const img = await UI.svgToImg(noteSVG(v, col)); const cv = document.createElement('canvas'); cv.width = 720; cv.height = 340; cv.getContext('2d').drawImage(img, 0, 0, 720, 340);
+    return UI.canvasBlob(cv);
+  }
+  async function currency() {
+    const box = el('div'), grid = el('div', { class: 'stamp-grid', style: { gridTemplateColumns: 'repeat(auto-fill,minmax(170px,1fr))' } });
+    const counts = {}; const total = el('div', { class: 'picked', style: { fontSize: '26px' } }, '');
+    const upd = () => { const t = NOTES.reduce((a, [v]) => a + v * (counts[v] || 0), 0); total.textContent = arNum(`المجموع = ${t} ريال`); };
+    const render = async () => {
+      grid.innerHTML = '';
+      for (const [v, col] of NOTES) {
+        const ph = await DB.get('media', 'note:' + v);
+        const src = ph ? URL.createObjectURL(ph) : 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(noteSVG(v, col));
+        const n = el('input', { type: 'number', min: 0, value: counts[v] || 0, style: { width: '64px' }, oninput: e => { counts[v] = Math.max(0, +e.target.value || 0); upd(); } });
+        grid.append(el('div', { class: 'stamp' },
+          el('img', { src, style: { height: '84px' }, onclick: async () => App.active.addImage(await noteBlob(v, col), { w: 260 }), title: 'اضغط للإدراج في السبورة' }),
+          el('b', {}, WORDS[v]),
+          el('div', { class: 'rowf', style: { justifyContent: 'center', margin: '4px 0' } }, el('span', { style: { fontSize: '12px' } }, 'العدد'), n),
+          el('div', { style: { display: 'flex', gap: '4px', justifyContent: 'center' } },
+            el('button', { class: 'btn sec', style: { padding: '4px 8px', fontSize: '12px' }, onclick: async () => { const [f] = await UI.pickFile('image/*'); if (f) { await DB.put('media', 'note:' + v, f); render(); UI.toast('تم حفظ صورة الورقة داخل التطبيق'); } } }, ph ? 'تغيير الصورة' : 'إضافة صورة حقيقية'),
+            ph ? el('button', { class: 'btn sec', style: { padding: '4px 8px', fontSize: '12px' }, onclick: async () => { await DB.del('media', 'note:' + v); render(); } }, 'حذف') : null)));
+      }
+    };
+    const insertSet = async () => {
+      const B = App.active, [cx, cy] = B.viewCenter(); let x = cx - 420, y = cy - 120, n = 0;
+      for (const [v, col] of NOTES) for (let i = 0; i < (counts[v] || 0); i++) {
+        const blob = await noteBlob(v, col); await B.addImage(blob, { w: 200, x: x + (n % 4) * 215, y: y + Math.floor(n / 4) * 110 }); n++;
+      }
+      if (!n) return UI.toast('حدد عدد الأوراق أولًا');
+      upd(); App.insertFormula('المجموع', total.textContent.replace('المجموع = ', ''));
+    };
+    box.append(el('div', { class: 'notice', html: 'الأوراق المعروضة <b>رسوم تعليمية مبسطة</b> بقيم العملة السعودية (وليست صورًا مطابقة للعملة). يمكنك إضافة <b>صورة حقيقية</b> لكل ورقة مرة واحدة من جهازك (تصويرها بالجوال مثلًا) وستُحفظ داخل التطبيق وتُستخدم بدل الرسم.' }),
+      grid, el('div', { class: 'section-t' }, 'عدّ النقود (لمسائل الرياضيات)'), total,
+      el('div', { class: 'rowf', style: { justifyContent: 'center' } }, el('button', { class: 'btn', onclick: insertSet }, 'إدراج الأوراق المحددة مع المجموع'),
+        el('button', { class: 'btn sec', onclick: () => { Object.keys(counts).forEach(k => counts[k] = 0); render(); upd(); } }, 'تصفير')));
+    UI.win('currency', 'العملات الورقية السعودية', box, { w: 760, h: 700 }); await render(); upd();
+  }
+
   /* ===== الأدوات الهندسية (مسطرة، منقلة، مثلث) ===== */
   const PXCM = 37.8;
   const instr = {
@@ -565,5 +671,5 @@ const Tools = (() => {
       el('button', { onclick: () => { s.remove(); hint.remove(); window.removeEventListener('pointermove', mv); } }, 'إغلاق'));
     document.body.append(hint); draw();
   }
-  return { PG_HUNDRED, PG_SQ, areaLaws, maps, timer, picker, grapher, numberBoards, numberLine, instr, curtain, spotlight, AREA };
+  return { capitals, currency, CAPITALS, PG_HUNDRED, PG_SQ, areaLaws, maps, timer, picker, grapher, numberBoards, numberLine, instr, curtain, spotlight, AREA };
 })();

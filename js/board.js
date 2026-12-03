@@ -21,7 +21,10 @@ class Board {
     this.thumb = this.scroll.firstChild;
     this.zLabel = el('span', { class: 'z' }, '100%');
     const nb = (ic, t, fn) => el('button', { title: t, html: IC.svg(ic), onclick: fn });
-    this.nav = el('div', { class: 'pagenav' },
+    this.pgLabel = el('button', { class: 'pg', title: 'اضغط لعرض كل الصفحات والانتقال إليها', onclick: () => this.pagesMenu() }, '');
+    this.pgBox = el('div', { class: 'pgbox hidden' },
+      nb('up', 'الصفحة السابقة', () => this.gotoPage(this.currentPage() - 1)), this.pgLabel, nb('down', 'الصفحة التالية', () => this.gotoPage(this.currentPage() + 1)));
+    this.nav = el('div', { class: 'pagenav' }, this.pgBox,
       nb('up', 'للأعلى', () => this.scrollBy(-0.85)), nb('down', 'للأسفل', () => this.scrollBy(0.85)),
       nb('minus', 'تصغير', () => this.zoomAt(1 / 1.2)), this.zLabel, nb('plus', 'تكبير', () => this.zoomAt(1.2)),
       nb('fit', 'ملاءمة العرض', () => this.fitWidth()));
@@ -169,6 +172,22 @@ class Board {
       }
     }
     this.zLabel.textContent = arNum(Math.round(z * 100) + '%');
+    // أرقام الصفحات تحت كل صفحة + مؤشر الصفحة الحالية
+    const pages = this.pages();
+    this.pgBox.classList.toggle('hidden', pages.length < 2 && !pages.length);
+    if (pages.length) {
+      c.setTransform(d * z, 0, 0, d * z, -vx * z * d, -vy * z * d);
+      const dark = this.inkDefault === '#ffffff';
+      pages.forEach((p, i) => {
+        if (p.y + p.h + 40 < vr[1] || p.y > vr[3]) return;
+        const fz = 15, tx = p.x + p.w / 2, ty = p.y + p.h + 22;
+        c.save(); c.font = `bold ${fz}px Tahoma`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.direction = 'rtl';
+        const t = `صفحة ${arNum(i + 1)} من ${arNum(pages.length)}`, w = c.measureText(t).width + 22;
+        c.fillStyle = dark ? 'rgba(255,255,255,.14)' : 'rgba(37,99,235,.1)'; c.beginPath(); c.roundRect ? c.roundRect(tx - w / 2, ty - 13, w, 26, 13) : c.rect(tx - w / 2, ty - 13, w, 26); c.fill();
+        c.fillStyle = dark ? '#e2e8f0' : '#1d4ed8'; c.fillText(t, tx, ty + 1); c.restore();
+      });
+      this.pgLabel.textContent = arNum(`${this.currentPage() + 1} من ${pages.length}`);
+    }
   }
   drawPattern(c, vx, vy, z, W, H, forceInk) {
     const p = this.pattern; if (p === 'none') return;
@@ -320,13 +339,13 @@ class Board {
     if (this.ptr) {
       const p = this.ptr; let a = 1;
       if (p.fade) { a = 1 - (performance.now() - p.fade) / 700; if (a <= 0) this.ptr = null; else this.renderLive(); }
-      if (this.ptr && p.c.img.complete && p.c.img.naturalWidth) { c.save(); c.setTransform(d, 0, 0, d, 0, 0); c.globalAlpha = a; c.drawImage(p.c.img, p.x - p.c.hx, p.y - p.c.hy, p.c.sz, p.c.sz); c.restore(); }
+      if (this.ptr && !p.hidden && p.c.img.complete && p.c.img.naturalWidth) { c.save(); c.setTransform(d, 0, 0, d, 0, 0); c.globalAlpha = a; c.drawImage(p.c.img, p.x - p.c.hx, p.y - p.c.hy, p.c.sz, p.c.sz); c.restore(); }
     }
   }
   trackPtr(e, pos) {
     const c = this.app.ptrCursor ? this.app.ptrCursor(e) : null;
     if (!c || (this.op && this.op.kind === 'gesture')) { if (this.ptr) { this.ptr = null; this.renderLive(); } return; }
-    this.ptr = { x: pos[0], y: pos[1], c, fade: 0 }; this.renderLive();
+    this.ptr = { x: pos[0], y: pos[1], c, fade: 0, touch: e.pointerType !== 'mouse' }; this.renderLive();
   }
 
   /* ===== التمرير والتكبير ===== */
@@ -334,6 +353,32 @@ class Board {
     if (z != null) this.view.z = Math.min(6, Math.max(0.15, z));
     this.view.x = x; this.view.y = y;
     this.render(); this.renderLive(); this.app.onViewChanged && this.app.onViewChanged(this);
+  }
+  pages() { return this.objects.filter(o => o.page).sort((a, b) => a.y - b.y); }
+  currentPage() {
+    const P = this.pages(); if (!P.length) return 0;
+    const cy = this.view.y + this.H / this.view.z * 0.4;
+    let best = 0; P.forEach((p, i) => { if (p.y <= cy) best = i; });
+    return best;
+  }
+  gotoPage(i) {
+    const P = this.pages(); if (!P.length) return;
+    i = Math.max(0, Math.min(P.length - 1, i)); const p = P[i], z = this.view.z;
+    this.animTo(p.x - (this.W / z - p.w) / 2, p.y - 16 / z);
+  }
+  pagesMenu() {
+    const P = this.pages(); if (!P.length) return;
+    const grid = UI.el('div', { class: 'shot-grid', style: { gridTemplateColumns: 'repeat(auto-fill,minmax(120px,1fr))' } });
+    const cur = this.currentPage();
+    let m;
+    P.forEach((p, i) => {
+      const a = this.assets[p.asset], src = a && a.img ? a.img.src : '';
+      grid.append(UI.el('div', { class: 'lib-card', style: { cursor: 'pointer', borderColor: i === cur ? '#2563eb' : null, borderWidth: i === cur ? '3px' : null }, onclick: () => { m.close(); this.gotoPage(i); } },
+        UI.el('img', { src, style: { height: '150px' } }), UI.el('div', { class: 'meta', style: { textAlign: 'center' } }, UI.el('b', {}, 'صفحة ' + arNum(i + 1)))));
+    });
+    const go = UI.el('input', { type: 'number', min: 1, max: P.length, placeholder: 'رقم', style: { width: '90px' } });
+    m = UI.modal({ title: `صفحات الملف (${arNum(P.length)} صفحة)`, wide: true, body: UI.el('div', {},
+      UI.el('div', { class: 'rowf' }, UI.el('span', {}, 'انتقل إلى الصفحة'), go, UI.el('button', { class: 'btn', onclick: () => { const n = parseInt(String(go.value).replace(/[٠-٩]/g, d => d.charCodeAt(0) - 0x660)); if (n) { m.close(); this.gotoPage(n - 1); } } }, 'انتقال')), grid) });
   }
   scrollBy(f) { this.animTo(this.view.x, this.view.y + f * this.H / this.view.z); }
   animTo(tx, ty) {
@@ -381,7 +426,7 @@ class Board {
     L.addEventListener('pointermove', e => this.move(e));
     L.addEventListener('pointerup', e => this.up(e));
     L.addEventListener('pointercancel', e => this.up(e, true));
-    L.addEventListener('pointerleave', () => { if (this.ptr) { this.ptr.fade = performance.now(); } if (this.eraserAt && !this.op) { this.eraserAt = null; } this.renderLive(); });
+    L.addEventListener('pointerleave', e => { if (this.ptr && (e.pointerType === 'mouse' || this.st.keepHand === false)) { this.ptr.fade = performance.now(); } if (this.eraserAt && !this.op) { this.eraserAt = null; } this.renderLive(); });
     L.addEventListener('contextmenu', e => e.preventDefault());
     L.addEventListener('dblclick', e => this.dbl(e));
     L.addEventListener('wheel', e => {
@@ -402,6 +447,7 @@ class Board {
     this.live.setPointerCapture(e.pointerId);
     const pos = this.evPos(e);
     this.trackPtr(e, pos);
+    if (e.isPrimary) this.downInfo = { x: pos[0], y: pos[1], t: performance.now(), tool: this.st.tool, snaps: this.hist.length, seq: this._seq || 0 };
     if (e.isPrimary) { // بداية لمسة جديدة: تنظيف أي مؤشرات عالقة
       this.pointers.clear();
       if (this.op && this.op.kind === 'gesture') this.op = null;
@@ -413,7 +459,7 @@ class Board {
     // إيماءة بإصبعين: تمرير وتكبير
     const touches = [...this.pointers.values()].filter(p => p.type === 'touch');
     if (touches.length === 2) {
-      this.ptr = null;
+      if (this.ptr) this.ptr.hidden = true; this.downInfo = null;
       if (this.op && this.op.kind === 'stroke' && this.op.obj.pts.length < 12) this.op = null;
       else if (this.op && this.op.kind !== 'gesture') this.finish();
       const [a, b] = touches;
@@ -520,9 +566,12 @@ class Board {
   }
   up(e, cancel) {
     this.pointers.delete(e.pointerId);
-    if (this.ptr && e.pointerType !== 'mouse') { this.ptr.fade = performance.now(); this.renderLive(); }
+    if (this.ptr && e.pointerType !== 'mouse' && this.st.keepHand === false) { this.ptr.fade = performance.now(); this.renderLive(); }
     if (e.pointerType === 'pen') this.penDown = false;
     const op = this.op;
+    // النقر مرتين: التبديل بين القلم ويد التحريك
+    const di = this.downInfo, pos0 = this.evPos(e);
+    const isTap = di && !cancel && this.pointers.size === 0 && performance.now() - di.t < 320 && Math.hypot(pos0[0] - di.x, pos0[1] - di.y) < 12 && (di.tool === 'pen' || di.tool === 'hand') && op && (op.kind === 'stroke' || op.kind === 'pan');
     if (!op) return;
     if (op.kind === 'gesture') { if (this.pointers.size === 0) { this.op = null; } return; }
     if (op.kind === 'pan' && e.pointerType !== 'mouse') {
@@ -537,6 +586,28 @@ class Board {
     }
     if (cancel && op.kind === 'stroke') { this.op = null; this.renderLive(); return; }
     this.finish(e);
+    if (isTap && this.st.dblTapToggle !== false) this.handleTap(pos0, di);
+    else if (!isTap) this.lastTap = null;
+  }
+  handleTap(pos, di) {
+    const now = performance.now(), L = this.lastTap;
+    const made = (this._seq || 0) > di.seq ? this._lastStroke : null; // نقطة رُسمت بالنقرة
+    if (L && now - L.t < 450 && Math.hypot(pos[0] - L.x, pos[1] - L.y) < 40) {
+      // احذف النقاط الصغيرة التي رسمتها النقرتان ثم بدّل الأداة
+      const ids = new Set([...L.ids, ...(made ? [made.id] : [])]);
+      if (ids.size) {
+        const rm = arr => arr.filter(o => { if (o.children) o.children = rm(o.children); return !ids.has(o.id); });
+        this.objects = rm(this.objects); this.objects.forEach(o => this.inval(o));
+        this.hist.splice(Math.max(1, this.hist.length - ids.size), ids.size); this.fut = [];
+        this.render();
+      }
+      this.lastTap = null;
+      const to = this.st.tool === 'hand' ? 'pen' : 'hand';
+      this.app.setTool(to);
+      UI.toast(to === 'hand' ? '✋ وضع التحريك — انقر مرتين للعودة إلى القلم' : '✏️ وضع القلم — انقر مرتين للتحريك');
+      return;
+    }
+    this.lastTap = { t: now, x: pos[0], y: pos[1], ids: made ? [made.id] : [] };
   }
   finish(e) {
     const op = this.op; if (!op) return;
@@ -550,6 +621,7 @@ class Board {
         o.id = DB.uid();
         if (op.note) { op.note.children = op.note.children || []; op.note.children.push(o); this.inval(op.note); }
         else this.objects.push(o);
+        this._lastStroke = o; this._seq = (this._seq || 0) + 1;
         this.snapshot(); this.render(); break;
       }
       case 'shape': if (op.obj && (Math.abs(op.obj.x2 - op.obj.x1) > 3 || Math.abs(op.obj.y2 - op.obj.y1) > 3)) {
