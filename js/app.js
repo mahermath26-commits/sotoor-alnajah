@@ -1,5 +1,5 @@
 /* التطبيق الرئيسي: سبورة «سطور النجاح» */
-const APP_VERSION = '2.0';
+const APP_VERSION = '2.1';
 const App = (() => {
   const { el } = UI;
   const DEF = {
@@ -35,7 +35,9 @@ const App = (() => {
     restoreSession().finally(() => {
       const sp = document.getElementById('splash'); sp.style.opacity = 0; setTimeout(() => sp.remove(), 400);
       A.applyCursor();
-      if (!localStorage.getItem('sotoor-welcomed')) { localStorage.setItem('sotoor-welcomed', 1); help(); }
+      const lm = location.hash.match(/^#live=([a-z0-9]{4,20})$/);
+      if (lm) { st.split = false; applySplit(); Live.joinAsStudent(lm[1]); }
+      else if (!localStorage.getItem('sotoor-welcomed')) { localStorage.setItem('sotoor-welcomed', 1); help(); }
     });
     if (st.bgDefault) { A.boards.forEach(b => { b.bg = st.bgDefault; b.pattern = st.patDefault || 'none'; b.render(); }); }
     registerSW();
@@ -90,7 +92,7 @@ const App = (() => {
       b('newdoc', 'جديد', 'new', newBoard), b('import', 'فتح ملف', 'open', openFile), b('library', 'المكتبة', 'library', library),
       b('tools', 'الأدوات', 'tools', toolsMenu), b('calc', 'الحاسبة', 'calc', () => Calc.open()), el('span', { class: 'sep' }), b('save', 'حفظ', 'save', saveDialog),
       b('export', 'تصدير', 'export', () => Media.exportDialog(false)), b('share', 'مشاركة', 'share', () => Media.exportDialog(true)), el('span', { class: 'sep' }),
-      b('record', 'تسجيل', 'record', () => Media.recordDialog(), 'rec'), b('camera', 'لقطة شاشة', 'shot', () => Media.screenshotMenu()),
+      b('record', 'تسجيل', 'record', () => Media.recordDialog(), 'rec'), b('live', 'بث مباشر', 'live', () => Live.panel(), 'rec'), b('camera', 'لقطة شاشة', 'shot', () => Media.screenshotMenu()),
       b('split', 'تقسيم', 'split', splitMenu), b('bg', 'الخلفية', 'bg', bgMenu), b('select', 'المؤشر', 'cursor', cursorMenu), el('span', { class: 'sep' }),
       b('full', 'ملء الشاشة', 'full', fullscreen), b('gear', 'الإعدادات', 'settings', settings), b('install', 'تثبيت', 'install', install), b('help', 'مساعدة', 'help', help));
   }
@@ -130,7 +132,11 @@ const App = (() => {
     const cs = st.cursorStyle; if (!cs || cs === 'auto' || !CURSORS[cs]) return null;
     if (e && e.pointerType === 'mouse' && !(Media.isRecording && Media.isRecording())) return null;
     const sz = e && e.pointerType === 'mouse' ? (st.cursorBig ? 48 : 32) : (st.cursorBig ? 76 : 56);
-    const col = st.color && st.color !== '#ffffff' ? st.color : '#facc15', key = cs + sz + col;
+    return A.cursorImg(cs, st.color, sz);
+  };
+  A.cursorImg = (cs, color, sz) => {
+    if (!CURSORS[cs]) return null;
+    const col = color && color !== '#ffffff' ? color : '#facc15', key = cs + sz + col;
     let c = curImgCache[key];
     if (!c) {
       const d = CURSORS[cs], vb = d.vb || 32, img = new Image();
@@ -183,9 +189,9 @@ const App = (() => {
     R.append(el('div', { class: 'rail-sep' }));
     const sw = el('button', { class: 'tool', title: 'اللون والسماكة', onclick: () => showSub('pen', true) }, el('span', { class: 'swatch-mini', id: 'swMini' }), el('span', {}, 'اللون'));
     R.append(sw, el('div', { class: 'rail-sep' }),
-      el('button', { class: 'tool', title: 'تراجع (Ctrl+Z)', html: IC.svg('undo') + '<span>تراجع</span>', onclick: () => A.active.undo() }),
-      el('button', { class: 'tool', title: 'إعادة (Ctrl+Y)', html: IC.svg('redo') + '<span>إعادة</span>', onclick: () => A.active.redo() }),
-      el('button', { class: 'tool', title: 'مسح السبورة', html: IC.svg('trash') + '<span>مسح الكل</span>', onclick: async () => { if (await UI.confirm('مسح السبورة', 'هل تريد مسح كل محتوى هذه السبورة؟ (يمكن التراجع)')) A.active.clear(); } }));
+      el('button', { class: 'tool', 'data-cmd': 'undo', title: 'تراجع (Ctrl+Z)', html: IC.svg('undo') + '<span>تراجع</span>', onclick: () => A.active.undo() }),
+      el('button', { class: 'tool', 'data-cmd': 'redo', title: 'إعادة (Ctrl+Y)', html: IC.svg('redo') + '<span>إعادة</span>', onclick: () => A.active.redo() }),
+      el('button', { class: 'tool', 'data-cmd': 'clear', title: 'مسح السبورة', html: IC.svg('trash') + '<span>مسح الكل</span>', onclick: async () => { if (await UI.confirm('مسح السبورة', 'هل تريد مسح كل محتوى هذه السبورة؟ (يمكن التراجع)')) A.active.clear(); } }));
     refreshRail();
   }
   function railClick(k) {
@@ -552,7 +558,11 @@ const App = (() => {
   };
 
   /* ===== تتبع التعديلات (لا يوجد حفظ تلقائي) ===== */
-  A.onBoardChanged = B => { B.dirty = true; updateSaveBtn(); };
+  A.onBoardChanged = B => { if (Live.student) { B.dirty = false; Live.changed(B); return; } B.dirty = true; updateSaveBtn(); Live.changed(B); };
+  A.onViewChanged = B => Live.view(B);
+  A.onLiveStroke = (B, op) => Live.stroke(B, op);
+  A.onPtr = (B, pos) => Live.ptr(B, pos[0], pos[1]);
+  A.onLaser = (B, x, y, brk) => Live.laser(B, x, y, brk);
   async function restoreSession() {
     // لا استرجاع تلقائي: نحذف بقايا الحفظ التلقائي من الإصدارات السابقة
     try { for (const i of [0, 1]) await DB.del('kv', 'session-' + i); } catch { }
@@ -675,6 +685,7 @@ const App = (() => {
       <tr><td>أحفظ عملي</td><td>زر «حفظ» في الأعلى (أو <span class="ltr">Ctrl+S</span>). لا يُحفظ شيء تلقائيًا؛ وتظهر نقطة صفراء على زر «حفظ» عند وجود تعديلات غير محفوظة، ويسألك التطبيق قبل الإغلاق.</td></tr>
       <tr><td>أبدّل بين القلم والتحريك</td><td>انقر نقرتين سريعتين على السبورة.</td></tr>
       <tr><td>أتنقّل بين صفحات ملف PDF</td><td>أزرار الصفحة أسفل السبورة (صفحة ٣ / ١٠)، واضغط الرقم لعرض كل الصفحات، أو مفتاحا PageUp / PageDown.</td></tr>
+      <tr><td>أبث الدرس لطلابي</td><td>زر «بث مباشر» ← «بدء البث» ← أرسل الرابط للطلاب. يرون سبورتك ويسمعون صوتك، ويمكنك السماح لهم بالكتابة.</td></tr>
       <tr><td>ألغي التثبيت</td><td>الإعدادات ← «طريقة إلغاء التثبيت».</td></tr>
       <tr><td>أصدّر أو أشارك</td><td>زر «تصدير» أو «مشاركة»: PDF أو صورة، ومشاركة مباشرة لواتساب وغيره.</td></tr>
       <tr><td>أسجّل الشرح</td><td>زر «تسجيل»: صورة السبورة (أو الشاشة كاملة) مع صوتك، ويمكن إظهار الكاميرا.</td></tr>

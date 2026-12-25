@@ -335,6 +335,15 @@ class Board {
       c.restore();
       this.renderLive();
     }
+    // البث المباشر: كتابة الطرف الآخر أثناء رسمها + مؤشر المعلم
+    if (this.remoteStroke) { const r = this.remoteStroke; c.save(); c.setTransform(d * z, 0, 0, d * z, -vx * z * d, -vy * z * d); c.translate(r.nx, r.ny); drawStroke(c, r.o); c.restore(); }
+    if (this.remotePtr) {
+      const p = this.remotePtr, [sx, sy] = this.toScreen(p.x, p.y), ci = this.app.cursorImg && p.s && p.s !== 'auto' ? this.app.cursorImg(p.s, p.c, 56) : null;
+      c.save(); c.setTransform(d, 0, 0, d, 0, 0);
+      if (ci && ci.img.complete && ci.img.naturalWidth) c.drawImage(ci.img, sx - ci.hx, sy - ci.hy, ci.sz, ci.sz);
+      else { c.fillStyle = 'rgba(220,38,38,.85)'; c.strokeStyle = '#fff'; c.lineWidth = 3; c.beginPath(); c.arc(sx, sy, 8, 0, 7); c.fill(); c.stroke(); }
+      c.restore();
+    }
     // المؤشر المرسوم (يد تمسك قلمًا...) للّمس والقلم والتسجيل
     if (this.ptr) {
       const p = this.ptr; let a = 1;
@@ -343,6 +352,7 @@ class Board {
     }
   }
   trackPtr(e, pos) {
+    this.app.onPtr && this.app.onPtr(this, pos);
     const c = this.app.ptrCursor ? this.app.ptrCursor(e) : null;
     if (!c || (this.op && this.op.kind === 'gesture')) { if (this.ptr) { this.ptr = null; this.renderLive(); } return; }
     this.ptr = { x: pos[0], y: pos[1], c, fade: 0, touch: e.pointerType !== 'mouse' }; this.renderLive();
@@ -485,7 +495,7 @@ class Board {
     }
     switch (tool) {
       case 'pen': this.startStroke(e, wx, wy, pos); break;
-      case 'laser': this.op = { kind: 'laser' }; this.laser.push({ x: wx, y: wy, t: performance.now(), brk: true }); this.renderLive(); break;
+      case 'laser': this.op = { kind: 'laser' }; this.laser.push({ x: wx, y: wy, t: performance.now(), brk: true }); this.app.onLaser && this.app.onLaser(this, wx, wy, true); this.renderLive(); break;
       case 'eraser': this.op = { kind: 'erase', any: false }; this.eraseAt(wx, wy); break;
       case 'shape': this.op = { kind: 'shape', x0: wx, y0: wy, obj: null }; break;
       case 'text': this.textAt(wx, wy); break;
@@ -502,7 +512,7 @@ class Board {
     const [wx, wy] = this.toWorld(...pos);
     if (!this.op) {
       if (this.st.tool === 'eraser') { this.eraserAt = pos; this.renderLive(); }
-      if (this.st.tool === 'laser' && e.pointerType === 'mouse') { this.laser.push({ x: wx, y: wy, t: performance.now() }); this.renderLive(); }
+      if (this.st.tool === 'laser' && e.pointerType === 'mouse') { this.laser.push({ x: wx, y: wy, t: performance.now() }); this.app.onLaser && this.app.onLaser(this, wx, wy, false); this.renderLive(); }
       return;
     }
     if (e.pointerType === 'touch' && this.penDown && this.op.kind !== 'gesture') return;
@@ -529,9 +539,9 @@ class Board {
           if ((l[0] - x) ** 2 + (l[1] - y) ** 2 < 0.25 / (this.view.z * this.view.z)) continue;
           P.push([+x.toFixed(2), +y.toFixed(2), +(ev.pressure || 0.5).toFixed(2)]);
         }
-        this.renderLive(); break;
+        this.renderLive(); this.app.onLiveStroke && this.app.onLiveStroke(this, op); break;
       }
-      case 'laser': this.laser.push({ x: wx, y: wy, t: performance.now() }); this.renderLive(); break;
+      case 'laser': this.laser.push({ x: wx, y: wy, t: performance.now() }); this.app.onLaser && this.app.onLaser(this, wx, wy, false); this.renderLive(); break;
       case 'erase': this.eraserAt = pos; this.eraseAt(wx, wy); this.renderLive(); break;
       case 'shape': {
         let x2 = wx, y2 = wy; const def = Shapes.BY[this.st.shape] || {};
@@ -622,6 +632,7 @@ class Board {
         if (op.note) { op.note.children = op.note.children || []; op.note.children.push(o); this.inval(op.note); }
         else this.objects.push(o);
         this._lastStroke = o; this._seq = (this._seq || 0) + 1;
+        this.app.onLiveStroke && this.app.onLiveStroke(this, null);
         this.snapshot(); this.render(); break;
       }
       case 'shape': if (op.obj && (Math.abs(op.obj.x2 - op.obj.x1) > 3 || Math.abs(op.obj.y2 - op.obj.y1) > 3)) {

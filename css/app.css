@@ -283,3 +283,14 @@ table.lawt th{background:var(--blue-l)}
 .pgbox button{color:#fff}
 .pgbox button:hover{background:rgba(255,255,255,.22)!important}
 .pgbox .pg{width:auto!important;min-width:72px;padding:0 8px;font-weight:700;font-size:14px;direction:rtl;font-family:Tahoma,sans-serif;white-space:nowrap}
+
+/* البث المباشر: شريط الطالب ووضع الطالب */
+#liveBar{position:fixed;top:calc(var(--top) + 8px);left:50%;transform:translateX(-50%);z-index:92;background:#fff;border-radius:30px;box-shadow:var(--shadow);padding:6px 10px;display:flex;align-items:center;gap:8px;font-size:14px;white-space:nowrap;max-width:96vw;overflow-x:auto}
+#liveBar b{color:#dc2626}
+#liveBar .pill{background:#f1f5f9;border-radius:20px;padding:3px 10px}
+#liveBar .pill.ok{background:#dcfce7;color:#166534}
+#liveBar button{border:0;border-radius:20px;padding:6px 12px;cursor:pointer;background:#f1f5f9;font:inherit}
+#liveBar button.on{background:#dbeafe;color:#1d4ed8}
+body.student #topActions>*:not([data-act=full]):not([data-act=cursor]):not([data-act=help]){display:none}
+body.student #toolbar .tool[data-tool=select],body.student #toolbar .tool[data-tool=shape],body.student #toolbar .tool[data-tool=text],body.student #toolbar .tool[data-tool=note],body.student #toolbar .tool[data-tool=compass],body.student #toolbar .tool[data-tool=geo],body.student #toolbar .tool[data-tool=laser],body.student #toolbar [data-cmd]{display:none}
+body.student .divider{display:none!important}
