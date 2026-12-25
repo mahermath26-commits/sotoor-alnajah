@@ -1,5 +1,5 @@
 /* التطبيق الرئيسي: سبورة «سطور النجاح» */
-const APP_VERSION = '2.1';
+const APP_VERSION = '2.2';
 const App = (() => {
   const { el } = UI;
   const DEF = {

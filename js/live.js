@@ -5,7 +5,17 @@ const Live = (() => {
   const PUBLIC_URL = 'https://mahermath26-commits.github.io/sotoor-alnajah/';
   const DEF_SIG = 'wss://0.peerjs.com/peerjs?key=peerjs';
   const SIG = () => { try { return localStorage.getItem('sotoor-signal') || DEF_SIG; } catch { return DEF_SIG; } };
-  const ICE = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }, { urls: 'stun:stun.cloudflare.com:3478' }];
+  const STUN = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }, { urls: 'stun:stun.cloudflare.com:3478' }];
+  /* خادم TURN (وسيط احتياطي لشبكات الجوال والمدارس التي تمنع الاتصال المباشر) */
+  const turnCfg = () => { try { return JSON.parse(localStorage.getItem('sotoor-turn') || 'null'); } catch { return null; } };
+  function turnServers(cfg = turnCfg()) {
+    if (!cfg) return [];
+    if (cfg.json) { try { const j = JSON.parse(cfg.json); return Array.isArray(j) ? j : j.iceServers || []; } catch { return []; } }
+    if (!cfg.user || !cfg.pass) return [];
+    const h = (cfg.host || 'global.relay.metered.ca').trim();
+    return [{ urls: [`turn:${h}:80`, `turn:${h}:80?transport=tcp`, `turn:${h}:443`, `turns:${h}:443?transport=tcp`], username: cfg.user.trim(), credential: cfg.pass.trim() }];
+  }
+  let ICE = [...STUN, ...turnServers()];
   const rid = n => Array.from(crypto.getRandomValues(new Uint8Array(n)), b => 'abcdefghjkmnpqrstuvwxyz23456789'[b % 31]).join('');
   const clean = o => JSON.stringify(o, (k, v) => k.startsWith('_') ? undefined : v);
   const throttle = (fn, ms) => { let t = 0, timer = null, last; const f = (...a) => { last = a; const now = Date.now(); if (now - t >= ms) { t = now; fn(...a); } else if (!timer) timer = setTimeout(() => { timer = null; t = Date.now(); fn(...last); }, ms - (now - t)); }; f.cancel = () => { clearTimeout(timer); timer = null; }; return f; };
@@ -30,8 +40,8 @@ const Live = (() => {
   }
 
   /* ===== قناة البيانات مع تقسيم الرسائل الكبيرة ===== */
-  function makePeer(sig, remoteId) {
-    const pc = new RTCPeerConnection({ iceServers: ICE });
+  function makePeer(sig, remoteId, ice) {
+    const pc = new RTCPeerConnection({ iceServers: ice || ICE });
     const P = { id: remoteId, pc, dc: null, q: [], parts: {}, pend: [], remoteSet: false, assets: new Set() };
     pc.onicecandidate = e => { if (e.candidate) sig.send('CANDIDATE', remoteId, { kind: 'ice', c: e.candidate.toJSON ? e.candidate.toJSON() : e.candidate }); };
     return P;
@@ -63,6 +73,7 @@ const Live = (() => {
   const T = { active: false, peers: new Map(), allowAll: false, audio: null, last: new Map(), order: '', bgKey: '', assetCache: {}, name: '' };
   const board = () => App.active;
   async function start(withAudio, name) {
+    ICE = [...STUN, ...turnServers()];
     T.room = 's' + rid(9); T.name = name || ''; T.allowAll = false; T.last = new Map(); T.order = ''; T.bgKey = '';
     if (withAudio) { try { T.audio = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }); } catch { UI.toast('تعذر تشغيل الميكروفون — سيعمل البث بدون صوت'); T.audio = null; } }
     return new Promise(res => {
@@ -96,9 +107,10 @@ const Live = (() => {
     const P = makePeer(T.sig, id); P.name = name; P.allow = T.allowAll; P.state = 'connecting'; T.peers.set(id, P);
     if (T.audio) T.audio.getTracks().forEach(t => P.pc.addTrack(t, T.audio));
     bindDC(P, P.pc.createDataChannel('sotoor', { ordered: true }), studentMsg, () => { P.state = 'on'; sendFull(P); refreshUI(); UI.toast(`انضم ${P.name}`); }, () => dropStudent(P));
-    P.pc.onconnectionstatechange = () => { const s = P.pc.connectionState; if (s === 'failed' || s === 'closed') dropStudent(P); if (s === 'failed') UI.toast(`تعذر الاتصال بجهاز ${P.name} (شبكته تمنع الاتصال المباشر)`); };
+    P.pc.onconnectionstatechange = () => { const s = P.pc.connectionState; if (s === 'failed') { P.state = 'failed'; refreshUI(); } if (s === 'closed') dropStudent(P); if (s === 'failed') { UI.toast(`تعذر الاتصال بجهاز ${P.name} — شبكته تمنع الاتصال المباشر`); } };
     const offer = await P.pc.createOffer(); await P.pc.setLocalDescription(offer);
-    T.sig.send('OFFER', id, { kind: 'sdp', sdp: P.pc.localDescription, teacher: T.name });
+    T.sig.send('OFFER', id, { kind: 'sdp', sdp: P.pc.localDescription, teacher: T.name, ice: ICE });
+    P.t0 = Date.now(); setTimeout(() => { if (T.peers.get(id) === P && P.state !== 'on') { P.state = 'failed'; refreshUI(); } }, 20000);
     refreshUI();
   }
   function dropStudent(P) { if (!T.peers.has(P.id)) return; T.peers.delete(P.id); try { P.pc.close(); } catch { } refreshUI(); }
@@ -177,7 +189,7 @@ const Live = (() => {
         el('div', { class: 'field' }, el('label', {}, 'اسم المعلم أو الدرس (يظهر للطلاب)'), name),
         el('label', { class: 'rowf' }, audio, el('b', {}, 'بث صوتي'), el('span', { style: { color: '#64748b', fontSize: '13px' } }, '(يسمع الطلاب شرحك عبر الميكروفون)')),
         el('button', { class: 'btn warn', style: { fontSize: '17px', padding: '12px 22px' }, onclick: async e => { e.target.disabled = true; e.target.textContent = 'جارٍ بدء البث…'; localStorage.setItem('sotoor-live-name', name.value.trim()); const ok = await start(audio.checked, name.value.trim()); if (!ok) { e.target.disabled = false; e.target.textContent = '● بدء البث المباشر'; } } }, '● بدء البث المباشر'),
-        el('div', { class: 'notice', style: { marginTop: '12px', background: '#f1f5f9', borderColor: '#cbd5e1' } }, 'ملاحظة: يتصل جهازك بأجهزة الطلاب مباشرة. بعض شبكات الجوال أو الشبكات المؤسسية قد تمنع هذا النوع من الاتصال، فإن لم يتمكن طالب من الدخول فليجرّب شبكة واي فاي أخرى.'));
+        turnSection());
       return;
     }
     const inp = el('input', { value: link(), readonly: true, dir: 'ltr', style: { flex: '1', fontSize: '13px' }, onclick: e => e.target.select() });
@@ -185,8 +197,8 @@ const Live = (() => {
     const list = el('div');
     if (!students.length) list.append(el('div', { class: 'empty', style: { padding: '14px' } }, 'لم ينضم أحد بعد — أرسل الرابط لطلابك'));
     students.forEach(P => list.append(el('div', { class: 'rowf', style: { borderBottom: '1px solid #e2e8f0', padding: '6px 2px', margin: 0 } },
-      el('span', { style: { width: '10px', height: '10px', borderRadius: '50%', background: P.state === 'on' ? '#16a34a' : '#f59e0b', flex: '0 0 auto' } }),
-      el('b', { style: { flex: '1' } }, P.name),
+      el('span', { style: { width: '10px', height: '10px', borderRadius: '50%', background: P.state === 'on' ? '#16a34a' : P.state === 'failed' ? '#dc2626' : '#f59e0b', flex: '0 0 auto' } }),
+      el('b', { style: { flex: '1' } }, P.name, P.state === 'failed' ? el('small', { style: { color: '#dc2626', display: 'block', fontWeight: 'normal' } }, turnServers().length ? 'فشل الاتصال — اطلب منه تجربة شبكة أخرى' : 'فشل الاتصال — فعّل «الوسيط الاحتياطي» بالأسفل') : P.state !== 'on' ? el('small', { style: { color: '#b45309', display: 'block', fontWeight: 'normal' } }, 'جارٍ الاتصال…') : null),
       el('label', { class: 'rowf', style: { margin: 0, fontSize: '13px' } }, el('input', { type: 'checkbox', checked: P.allow || null, onchange: e => setAllow(P, e.target.checked) }), 'يكتب'),
       el('button', { class: 'btn sec', style: { padding: '4px 8px', fontSize: '12px' }, onclick: () => clearStudent(P) }, 'مسح كتابته'),
       el('button', { class: 'btn sec', style: { padding: '4px 8px', fontSize: '12px' }, onclick: () => { send(P, { t: 'end', kicked: true }); setTimeout(() => dropStudent(P), 200); } }, 'إخراج'))));
@@ -201,7 +213,59 @@ const Live = (() => {
         navigator.share ? el('button', { class: 'btn sec', onclick: () => navigator.share({ title: 'درس مباشر', text: msgText }).catch(() => { }) }, 'مشاركة') : null),
       el('div', { class: 'section-t' }, arNum(`الطلاب المتصلون (${students.filter(p => p.state === 'on').length})`)),
       el('label', { class: 'rowf' }, allAllow, el('b', {}, 'السماح لكل الطلاب بالكتابة')), list,
-      el('button', { class: 'btn warn', style: { marginTop: '14px' }, onclick: async () => { if (await UI.confirm('إنهاء البث', 'هل تريد إنهاء البث المباشر؟ سيُفصل كل الطلاب.')) stop(); } }, '■ إنهاء البث'));
+      el('button', { class: 'btn warn', style: { marginTop: '14px' }, onclick: async () => { if (await UI.confirm('إنهاء البث', 'هل تريد إنهاء البث المباشر؟ سيُفصل كل الطلاب.')) stop(); } }, '■ إنهاء البث'), turnSection(true));
+  }
+
+  /* ===== الوسيط الاحتياطي (TURN) ===== */
+  function turnSection(compact) {
+    const cfg = turnCfg() || {};
+    const user = el('input', { value: cfg.user || '', dir: 'ltr', placeholder: 'Username' }), pass = el('input', { value: cfg.pass || '', dir: 'ltr', placeholder: 'Password / Credential' });
+    const host = el('input', { value: cfg.host || 'global.relay.metered.ca', dir: 'ltr' });
+    const on = turnServers().length > 0;
+    const d = el('details', { open: !on && !compact ? null : null, style: { marginTop: '14px', border: '1px solid #cbd5e1', borderRadius: '12px', padding: '8px 12px', background: '#f8fafc' } },
+      el('summary', { style: { cursor: 'pointer', fontWeight: '700', color: on ? '#16a34a' : '#b45309' } }, on ? '✓ الوسيط الاحتياطي مفعّل (لشبكات الجوال)' : '⚠️ الوسيط الاحتياطي غير مفعّل — مهم إذا كان الطلاب على شبكة الجوال'),
+      el('div', { class: 'notice', style: { marginTop: '8px', fontSize: '12.5px' }, html: 'بعض شبكات الجوال والمدارس تمنع الاتصال المباشر بين الأجهزة، فيظهر للطالب «تعذر الاتصال». الحل: وسيط مجاني (TURN).<br>١) أنشئ حسابًا مجانيًا في <b class="ltr">metered.ca</b> (قسم TURN Server / Open Relay).<br>٢) من لوحة التحكم انسخ <b>Username</b> و <b>Password</b> لخادم TURN والصقهما هنا.<br>٣) اضغط «حفظ» ثم ابدأ البث من جديد. التطبيق يرسل الإعداد للطلاب تلقائيًا.' }),
+      el('div', { class: 'field' }, el('label', {}, 'اسم المستخدم (Username)'), user),
+      el('div', { class: 'field' }, el('label', {}, 'كلمة المرور (Password)'), pass),
+      el('div', { class: 'field' }, el('label', {}, 'عنوان الخادم'), host),
+      el('div', { class: 'rowf' },
+        el('button', { class: 'btn', onclick: () => { localStorage.setItem('sotoor-turn', JSON.stringify({ user: user.value, pass: pass.value, host: host.value })); ICE = [...STUN, ...turnServers()]; UI.toast(T.active ? 'تم الحفظ — أنهِ البث وابدأه من جديد ليُطبَّق' : 'تم حفظ الوسيط الاحتياطي'); refreshUI(); } }, 'حفظ'),
+        el('button', { class: 'btn sec', onclick: () => diagnose({ user: user.value, pass: pass.value, host: host.value }) }, '🩺 اختبار الاتصال'),
+        on ? el('button', { class: 'btn sec', onclick: () => { localStorage.removeItem('sotoor-turn'); ICE = [...STUN]; refreshUI(); } }, 'إلغاء') : null));
+    return d;
+  }
+  /* اختبار الاتصال: الخادم + الاتصال المباشر (STUN) + الوسيط (TURN) */
+  async function diagnose(cfg) {
+    const rows = [['server', 'الاتصال بخادم البث'], ['host', 'الشبكة المحلية'], ['srflx', 'الاتصال المباشر عبر الإنترنت (STUN)'], ['relay', 'الوسيط الاحتياطي (TURN)']];
+    const box = el('div'), res = {};
+    const draw = () => { box.innerHTML = ''; rows.forEach(([k, n]) => box.append(el('div', { class: 'rowf', style: { fontSize: '15px', margin: '8px 0' } }, el('span', { style: { width: '26px' } }, res[k] === undefined ? '⏳' : res[k] === true ? '✅' : res[k] === 'na' ? '➖' : '❌'), el('span', {}, n), res[k] === 'na' ? el('small', { style: { color: '#64748b' } }, '(غير مفعّل)') : null))); };
+    draw(); const m = UI.modal({ title: 'اختبار الاتصال', body: box });
+    // الخادم
+    res.server = await new Promise(r => {
+      let done = false; const fin = v => { if (!done) { done = true; r(v); } };
+      try {
+        const ws = new WebSocket(`${SIG()}${SIG().includes('?') ? '&' : '?'}id=x${rid(10)}&token=${rid(8)}&version=1.5.4`);
+        ws.onmessage = e => { if (String(e.data).includes('"OPEN"')) { fin(true); try { ws.close(); } catch { } } };
+        ws.onerror = () => fin(false); ws.onclose = () => fin(false);
+        setTimeout(() => { try { ws.close(); } catch { } fin(false); }, 7000);
+      } catch { fin(false); }
+    });
+    draw();
+    // المرشحات
+    const turn = cfg ? turnServers(cfg) : (S.on && S.P ? null : turnServers());
+    const servers = [...STUN, ...(turn || [])];
+    const found = { host: false, srflx: false, relay: false };
+    try {
+      const pc = new RTCPeerConnection({ iceServers: servers }); pc.createDataChannel('t');
+      pc.onicecandidate = e => { if (e.candidate) { const t = (e.candidate.candidate.match(/ typ (\w+)/) || [])[1]; if (t in found) { found[t] = true; res[t] = true; draw(); } } };
+      await pc.setLocalDescription(await pc.createOffer());
+      await new Promise(r => { pc.onicegatheringstatechange = () => pc.iceGatheringState === 'complete' && r(); setTimeout(r, 9000); });
+      pc.close();
+    } catch { }
+    res.host = found.host; res.srflx = found.srflx; res.relay = (turn && turn.length) || (!cfg && S.iceHasTurn) ? found.relay : 'na';
+    draw();
+    const tip = !res.server ? 'لا يمكن الوصول إلى خادم البث: تأكد من الإنترنت، أو أن الشبكة لا تحجبه.' : res.relay === true ? 'كل شيء جاهز ✓ الوسيط الاحتياطي يعمل، فالاتصال سيعمل حتى على شبكات الجوال.' : res.relay === false ? 'الوسيط الاحتياطي لا يعمل: تحقق من اسم المستخدم وكلمة المرور.' : res.srflx ? 'الاتصال المباشر متاح، لكنه قد يفشل مع بعض شبكات الجوال. يُنصح بتفعيل الوسيط الاحتياطي.' : 'الشبكة تمنع الاتصال المباشر — فعّل الوسيط الاحتياطي.';
+    box.append(el('div', { class: 'notice', style: { marginTop: '10px' } }, tip));
   }
 
   /* ======================= الطالب ======================= */
@@ -224,11 +288,17 @@ const Live = (() => {
     b.innerHTML = '';
     const st = state || S.state || 'wait';
     const label = { wait: '⏳ في انتظار الدخول', connecting: '⏳ جارٍ الاتصال بالمعلم…', on: '🔴 مباشر', off: '⚪ انتهى البث', fail: '⚠️ تعذر الاتصال' }[st];
-    b.append(el('b', {}, label), S.teacher ? el('span', {}, S.teacher) : null);
+    b.append(el('b', {}, label)); if (S.teacher) b.append(el('span', {}, S.teacher));
     if (st === 'on') {
       b.append(el('span', { class: 'pill ' + (S.allow ? 'ok' : '') }, S.allow ? '✍️ يمكنك الكتابة' : '👀 مشاهدة فقط'),
         el('button', { class: S.follow ? 'on' : '', onclick: () => { S.follow = !S.follow; if (S.follow && S.lastView) applyView(S.lastView); bar(); } }, S.follow ? '📺 متابعة المعلم' : '📺 متابعة المعلم (متوقفة)'));
       if (S.audioEl && S.audioEl.paused && S.audioEl.srcObject) b.append(el('button', { onclick: () => { S.audioEl.play().then(() => bar()).catch(() => { }); } }, '🔊 تشغيل الصوت'));
+    }
+    if (st === 'connecting') b.append(el('span', { class: 'pill' }, `${S.step >= 1 ? '✓' : '…'} الخادم  ${S.step >= 2 ? '✓' : '…'} المعلم  … الاتصال`));
+    if (st === 'fail') {
+      const why = { server: 'لا يوجد اتصال بالإنترنت أو خادم البث محجوب في هذه الشبكة', teacher: 'المعلم لم يبدأ البث، أو الرابط قديم', p2p: S.iceHasTurn ? 'الشبكة تمنع الاتصال حتى عبر الوسيط — جرّب شبكة أخرى' : 'شبكتك تمنع الاتصال المباشر — اطلب من المعلم تفعيل «الوسيط الاحتياطي» أو جرّب واي فاي آخر' }[S.reason];
+      if (why) b.append(el('span', { class: 'pill', style: { whiteSpace: 'normal', maxWidth: '360px' } }, why));
+      b.append(el('button', { onclick: () => diagnose() }, '🩺 اختبار الاتصال'));
     }
     if (st === 'fail' || st === 'off') b.append(el('button', { onclick: () => location.reload() }, 'إعادة المحاولة'));
   }
@@ -237,22 +307,22 @@ const Live = (() => {
     setState('connecting');
     const myId = S.myId = 't' + rid(10);
     S.sig = new Signal(myId, {
-      open: () => S.sig.send('OFFER', S.room, { kind: 'join', name }),
-      error: () => setState('fail', 'تعذر الاتصال بخادم البث — تأكد من الإنترنت'),
+      open: () => { S.step = 1; bar(); S.sig.send('OFFER', S.room, { kind: 'join', name }); },
+      error: () => { S.reason = 'server'; setState('fail', 'تعذر الاتصال بخادم البث — تأكد من الإنترنت'); },
       msg: m => studentSig(m)
     });
-    S.timer = setTimeout(() => { if (S.state !== 'on') setState('fail', 'لم يتم الاتصال — تأكد أن المعلم بدأ البث وأن الرابط صحيح'); }, 25000);
+    S.timer = setTimeout(() => { if (S.state === 'on') return; S.reason = !S.step ? 'server' : S.step === 1 ? 'teacher' : 'p2p'; setState('fail', { server: 'تعذر الوصول إلى خادم البث — تأكد من الإنترنت', teacher: 'المعلم غير متصل — تأكد أن البث بدأ وأن الرابط صحيح', p2p: 'وصل الطلب للمعلم لكن شبكتك تمنع الاتصال المباشر' }[S.reason]); }, 25000);
   }
   async function studentSig(m) {
     const p = m.payload || {};
-    if (m.type === 'EXPIRE' && S.state !== 'on') return setState('fail', 'المعلم غير متصل الآن — تأكد أن البث بدأ');
+    if (m.type === 'EXPIRE' && S.state !== 'on') { S.reason = 'teacher'; return setState('fail', 'المعلم غير متصل الآن — تأكد أن البث بدأ'); }
     if (m.type === 'OFFER' && p.kind === 'full') return setState('fail', 'الدرس ممتلئ');
     if (m.type === 'OFFER' && p.kind === 'sdp') {
       S.teacher = p.teacher || '';
-      const P = S.P = makePeer(S.sig, m.src);
+      S.step = 2; bar(); const P = S.P = makePeer(S.sig, m.src, p.ice && p.ice.length ? p.ice : ICE); S.iceHasTurn = (p.ice || []).some(s => String(s.urls).includes('turn:'));
       P.pc.ontrack = e => { const a = S.audioEl || (S.audioEl = el('audio', { autoplay: true })); document.body.append(a); a.srcObject = e.streams[0]; a.play().catch(() => bar()); };
       P.pc.ondatachannel = e => bindDC(P, e.channel, (P2, msg) => { S.chain = S.chain.then(() => fromTeacher(msg)).catch(err => console.warn(err)); }, () => { clearTimeout(S.timer); setState('on'); }, () => setState('off', 'انتهى البث'));
-      P.pc.onconnectionstatechange = () => { const s = P.pc.connectionState; if (s === 'failed') setState('fail', 'تعذر الاتصال المباشر بجهاز المعلم — جرّب شبكة إنترنت أخرى'); };
+      P.pc.onconnectionstatechange = () => { const s = P.pc.connectionState; if (s === 'failed') { S.reason = 'p2p'; setState('fail', 'تعذر الاتصال المباشر بجهاز المعلم'); } };
       await setRemote(P, p.sdp);
       const ans = await P.pc.createAnswer(); await P.pc.setLocalDescription(ans);
       S.sig.send('ANSWER', m.src, { kind: 'sdp', sdp: P.pc.localDescription });
@@ -318,7 +388,7 @@ const Live = (() => {
 
   /* ===== ربط أحداث السبورة ===== */
   return {
-    panel, start, stop, joinAsStudent, PUBLIC_URL,
+    panel, start, stop, joinAsStudent, diagnose, PUBLIC_URL,
     get teaching() { return T.active; }, get student() { return S.on; },
     changed(B) { if (S.on) { if (!S.applying) studentChanged(B); } else changed(B); },
     view(B) { if (S.on) { if (!S.applying && S.follow && S.state === 'on') { S.follow = false; bar(); } } else viewT(B); },
