@@ -283,6 +283,23 @@ const Media = (() => {
     if (file.type.startsWith('image/')) return B.addImage(file);
     UI.toast('صيغة غير مدعومة: ' + file.name);
   }
+  /* تحويل صفحات PDF إلى صور (يستخدمه عارض الكتب أيضًا) */
+  async function pdfToBlobs(file, title) {
+    const lib = await getPdfjs();
+    const data = new Uint8Array(await file.arrayBuffer());
+    const doc = await lib.getDocument({ data, cMapUrl: 'lib/cmaps/', cMapPacked: true, standardFontDataUrl: 'lib/standard_fonts/' }).promise;
+    const pr = progress(title || ('فتح ' + file.name)); const blobs = [];
+    try {
+      for (let i = 1; i <= doc.numPages; i++) {
+        const page = await doc.getPage(i), vp0 = page.getViewport({ scale: 1 }), scale = Math.min(3, 1600 / vp0.width), vp = page.getViewport({ scale });
+        const cv = document.createElement('canvas'); cv.width = Math.round(vp.width); cv.height = Math.round(vp.height);
+        const c = cv.getContext('2d'); c.fillStyle = '#fff'; c.fillRect(0, 0, cv.width, cv.height);
+        await page.render({ canvasContext: c, viewport: vp }).promise;
+        blobs.push(await UI.canvasBlob(cv, 'image/jpeg', 0.88)); pr.set(i, doc.numPages);
+      }
+    } finally { pr.close(); }
+    return blobs;
+  }
   async function importPDF(file, B) {
     let pr;
     try {
@@ -460,5 +477,5 @@ const Media = (() => {
       row('save', 'ملف سبورة قابل للتعديل', 'صيغة .sotoor لفتحه لاحقًا على جهاز آخر', 'board'),
       el('div', { class: 'notice' }, 'زر «مشاركة» يفتح قائمة المشاركة في الجهاز (واتساب، تليجرام، البريد...). إن لم تكن مدعومة يتم تنزيل الملف لإرساله يدويًا.')) });
   }
-  return { _bulk: async fs => { await loadAnimals(); return bulk(fs); }, animalsTool, recordDialog, screenshotMenu, saveShot, gallery, importFile, exportDialog, buildPDF, isRecording: () => !!rec };
+  return { pdfToBlobs, _bulk: async fs => { await loadAnimals(); return bulk(fs); }, animalsTool, recordDialog, screenshotMenu, saveShot, gallery, importFile, exportDialog, buildPDF, isRecording: () => !!rec };
 })();

@@ -1,5 +1,5 @@
 /* التطبيق الرئيسي: سبورة «سطور النجاح» */
-const APP_VERSION = '2.2';
+const APP_VERSION = '2.3';
 const App = (() => {
   const { el } = UI;
   const DEF = {
@@ -89,7 +89,7 @@ const App = (() => {
     const T = document.getElementById('topActions');
     const b = (ic, label, act, fn, cls = '') => { const x = el('button', { class: 'tbtn ' + cls, 'data-act': act, title: label, html: IC.svg(ic) + `<span>${label}</span>` }); x.onclick = fn; return x; };
     T.append(
-      b('newdoc', 'جديد', 'new', newBoard), b('import', 'فتح ملف', 'open', openFile), b('library', 'المكتبة', 'library', library),
+      b('newdoc', 'جديد', 'new', newBoard), b('import', 'فتح ملف', 'open', openFile), b('library', 'المكتبة', 'library', library), b('book', 'عارض الكتب', 'book', () => Book.open()),
       b('tools', 'الأدوات', 'tools', toolsMenu), b('calc', 'الحاسبة', 'calc', () => Calc.open()), el('span', { class: 'sep' }), b('save', 'حفظ', 'save', saveDialog),
       b('export', 'تصدير', 'export', () => Media.exportDialog(false)), b('share', 'مشاركة', 'share', () => Media.exportDialog(true)), el('span', { class: 'sep' }),
       b('record', 'تسجيل', 'record', () => Media.recordDialog(), 'rec'), b('live', 'بث مباشر', 'live', () => Live.panel(), 'rec'), b('camera', 'لقطة شاشة', 'shot', () => Media.screenshotMenu()),
@@ -366,6 +366,7 @@ const App = (() => {
         mi('curtain', 'الستارة', 'إخفاء جزء من السبورة', go(() => Tools.curtain())),
         mi('spot', 'الكشاف', 'تسليط الضوء على جزء', go(() => Tools.spotlight())),
         mi('camera', 'معرض اللقطات', 'لقطات الشاشة المحفوظة', go(() => Media.gallery())),
+        mi('book', 'عارض الكتب', 'تقليب الصفحات والكتابة عليها', go(() => Book.open())),
         mi('image', 'إدراج صورة', 'من الجهاز', go(async () => { const fs = await UI.pickFile('image/*', true); for (const f of fs) await A.active.addImage(f); }))))
     });
   }
@@ -568,7 +569,7 @@ const App = (() => {
     try { for (const i of [0, 1]) await DB.del('kv', 'session-' + i); } catch { }
     if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => { });
   }
-  addEventListener('beforeunload', e => { if (A.boards.some(b => b.dirty && b.objects.length)) { e.preventDefault(); e.returnValue = ''; } });
+  addEventListener('beforeunload', e => { if (A.boards.some(b => b.dirty && b.objects.length) || (window.Book && Book.dirty)) { e.preventDefault(); e.returnValue = ''; } });
 
   /* ===== لوحة المفاتيح ===== */
   function bindKeys() {
@@ -686,6 +687,7 @@ const App = (() => {
       <tr><td>أبدّل بين القلم والتحريك</td><td>انقر نقرتين سريعتين على السبورة.</td></tr>
       <tr><td>أتنقّل بين صفحات ملف PDF</td><td>أزرار الصفحة أسفل السبورة (صفحة ٣ / ١٠)، واضغط الرقم لعرض كل الصفحات، أو مفتاحا PageUp / PageDown.</td></tr>
       <tr><td>أبث الدرس لطلابي</td><td>زر «بث مباشر» ← «بدء البث» ← أرسل الرابط للطلاب. يرون سبورتك ويسمعون صوتك، ويمكنك السماح لهم بالكتابة.</td></tr>
+      <tr><td>أعرض كتابًا وأقلّب صفحاته</td><td>زر «عارض الكتب» ← افتح ملف PDF. قلّب بالأسهم أو بالسحب، واختر «قلم» للكتابة على الصفحات، ثم «حفظ» لحفظه في «كتبي».</td></tr>
       <tr><td>ألغي التثبيت</td><td>الإعدادات ← «طريقة إلغاء التثبيت».</td></tr>
       <tr><td>أصدّر أو أشارك</td><td>زر «تصدير» أو «مشاركة»: PDF أو صورة، ومشاركة مباشرة لواتساب وغيره.</td></tr>
       <tr><td>أسجّل الشرح</td><td>زر «تسجيل»: صورة السبورة (أو الشاشة كاملة) مع صوتك، ويمكن إظهار الكاميرا.</td></tr>
